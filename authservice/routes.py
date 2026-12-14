@@ -91,7 +91,10 @@ def delete_password(resource_id):
 @login_required
 @admin_required
 def list_logs():
-    limit = int(request.args.get("limit", 200))
+    try:
+        limit = int(request.args.get("limit", 200))
+    except (TypeError, ValueError):
+        limit = 200
     logs = manager.list_logs(limit=limit)
     return jsonify({"success": True, "data": logs})
 
@@ -103,10 +106,44 @@ def _add_cors_headers(response):
     return response
 
 
+# ---- 简单进程内限流 ----
+# 注意：按 gunicorn worker 进程各自计数；多 worker 部署如需精确全局限流，应换 Redis 等共享存储。
+import time as _time
+from collections import defaultdict as _defaultdict
+
+_verify_attempts = _defaultdict(list)
+_RATE_LIMIT_WINDOW = 300  # 统计窗口（秒）
+_RATE_LIMIT_MAX = 20      # 窗口内允许的最大验证次数
+
+
+def _is_rate_limited(ip: str) -> bool:
+    now = _time.time()
+    attempts = [t for t in _verify_attempts[ip] if now - t < _RATE_LIMIT_WINDOW]
+    attempts.append(now)
+    _verify_attempts[ip] = attempts
+    if len(_verify_attempts) > 4096:  # 防止 IP 条目无限增长
+        cutoff = now - _RATE_LIMIT_WINDOW
+        for key in [k for k, v in _verify_attempts.items() if not v or v[-1] < cutoff]:
+            del _verify_attempts[key]
+    return len(attempts) > _RATE_LIMIT_MAX
+
+
+def _client_ip() -> str:
+    # 只取 X-Forwarded-For 的第一段（最接近真实客户端），缩小伪造面
+    xff = request.headers.get("X-Forwarded-For", "")
+    return xff.split(",")[0].strip() or request.remote_addr or "unknown"
+
+
 @password_bp.route("/password-service/api/verify", methods=["POST", "OPTIONS"])
 def verify_password():
     if request.method == "OPTIONS":
         return _add_cors_headers(jsonify({"success": True}))
+
+    client_ip = _client_ip()
+    if _is_rate_limited(client_ip):
+        return _add_cors_headers(
+            jsonify({"success": False, "message": "Too many attempts, please try again later"})
+        ), 429
 
     data = _parse_json_request()
     resource_id = (data.get("resource_id") or "").strip()
@@ -119,7 +156,7 @@ def verify_password():
     manager.record_log(
         resource_id=resource_id or matched_resource or "unknown",
         success=success,
-        client_ip=request.headers.get("X-Forwarded-For", request.remote_addr or "unknown"),
+        client_ip=client_ip,
         user_agent=request.headers.get("User-Agent", "unknown"),
     )
 

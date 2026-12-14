@@ -31,17 +31,23 @@ class PasswordManager:
         with open(self.password_file, "r", encoding="utf-8") as f:
             return json.load(f)
 
-    def _save_passwords(self, data: List[Dict]):
-        with open(self.password_file, "w", encoding="utf-8") as f:
+    def _write_json(self, path: str, data) -> None:
+        # 先写临时文件再原子替换：避免写入中途崩溃/断电留下截断的 JSON
+        # （一旦损坏，所有密码服务接口都会持续 500）
+        tmp_path = f"{path}.tmp.{os.getpid()}"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, path)
+
+    def _save_passwords(self, data: List[Dict]):
+        self._write_json(self.password_file, data)
 
     def _load_logs(self) -> List[Dict]:
         with open(self.log_file, "r", encoding="utf-8") as f:
             return json.load(f)
 
     def _save_logs(self, data: List[Dict]):
-        with open(self.log_file, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+        self._write_json(self.log_file, data)
 
     def list_passwords(self) -> List[Dict]:
         return self._load_passwords()
