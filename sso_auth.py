@@ -102,14 +102,22 @@ class Microsoft365SAMLAuth:
         if not saml_cert:
             raise SSOAuthError("SAML证书内容为空")
         
+        # 安全：强制校验 IdP 签名，防伪造 SAMLResponse 账户接管。
+        # python3-saml 默认 wantMessagesSigned/wantAssertionsSigned=False，不显式声明时会接受未签名响应。
+        # 本租户实测：Azure AD 只签 Assertion、不签外层 Response，
+        # 故默认只强制断言签名（断言携带全部声明，无私钥无法伪造签名，防护依然成立）；
+        # Response 签名作为可选加强项。
+        # 环境变量开关：
+        #   SAML_WANT_SIGNED_RESPONSE=1  连 Response 一起强制验签（Azure AD 开启签名后启用）
+        #   SAML_ALLOW_UNSIGNED_SAML=1   允许未签名（仅租户确实无法签名时使用，须明确知悉风险）
+        _want_response_signed = os.environ.get('SAML_WANT_SIGNED_RESPONSE', '') == '1'
+        _allow_unsigned = os.environ.get('SAML_ALLOW_UNSIGNED_SAML', '') == '1'
+        if _allow_unsigned:
+            print('WARNING: SAML_ALLOW_UNSIGNED_SAML=1 — SAML 验签已关闭，伪造响应可登录任意用户（含管理员）')
         return {
-            # 安全：强制校验 IdP 签名，未签名的响应/断言一律拒绝。
-            # python3-saml 默认 wantMessagesSigned/wantAssertionsSigned=False，
-            # 不显式声明时攻击者可伪造 SAMLResponse 冒充任意用户登录（含管理员）。
-            # 注意：启用后要求 Azure AD 应用已配置 SAML 签名证书（本项目已强制要求配置 IdP 证书）。
             'security': {
-                'wantMessagesSigned': True,
-                'wantAssertionsSigned': True,
+                'wantMessagesSigned': _want_response_signed,
+                'wantAssertionsSigned': not _allow_unsigned,
             },
             'sp': {
                 'entityId': entity_id,

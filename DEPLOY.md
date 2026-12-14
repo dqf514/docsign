@@ -45,7 +45,7 @@ location / {
 
 - 应用启用 `ProxyFix(x_for/x_proto/x_host/x_prefix)`，nginx 必须正确传上述头。
 - 登录限流与密码服务限流为**进程内计数**（每个 gunicorn worker 各自统计）；调大 workers 会近似等比例放宽限流阈值，如需精确全局限流应引入 Redis。
-- SSO 已强制校验 Azure AD 的 SAML 响应/断言签名；部署后请实际走一次 SSO 登录确认 IdP 签名已开启。
+- SSO 验签默认**强制 Assertion 签名**（Azure AD 只签断言、不签 Response 外层）；若 Azure AD 应用开启了 SAML 签名，可设 `SAML_WANT_SIGNED_RESPONSE=1` 连 Response 一起强制。租户完全无法签名时才可用 `SAML_ALLOW_UNSIGNED_SAML=1` 放行（有伪造登录风险，启动日志会打印 WARNING）。部署后请实际走一次 SSO 登录确认。
 
 ## 冒烟测试
 
