@@ -6,6 +6,8 @@ DocSign: a monolithic Flask e-signature web app (PDF upload → define signature
 
 - Use the checked-in virtualenv: `venv\Scripts\python app.py` (dev server on `0.0.0.0:5016`). Production is gunicorn (per code comments), so import-time side effects must work outside `__main__`.
 - **`.env` with `SECRET_KEY` is required** (copy `.env.example`, generate a key via `python -c "import secrets; print(secrets.token_hex(32))"`). The app raises `RuntimeError` and refuses to start without it. On Windows, write `.env` **without a BOM** (PowerShell `Set-Content -Encoding UTF8` adds one and silently breaks python-dotenv parsing).
+- Smoke suite: `venv\Scripts\python tests\smoke_test.py` — zero-dependency regression checks (compile, templates, app import, migration, security helpers). **Run after any change, before deploy.**
+- Deployment template + backup checklist: see `DEPLOY.md` (no internal info in it).
 - Always run from the repo root: `uploads/`, `output/`, `sessions/`, and the SQLite DB use relative paths.
 - Config comes from env vars via `load_dotenv()`; no `.env` is committed. See `SECRET_KEY`, `DATABASE_URL`, `MAIL_*` in `app.py` config block.
 
@@ -32,3 +34,4 @@ DocSign: a monolithic Flask e-signature web app (PDF upload → define signature
 - Admin checks use `current_user.role == 'admin'` (see `admin_required` in `authservice/routes.py`).
 - `static/file/` holds self-contained static project pages served alongside the app; `static/vendor/` is vendored third-party JS/CSS — don't hand-edit those.
 - Code comments and much UI copy are in Chinese; keep that style when editing nearby code.
+- Side effects (sending email) must happen **after** `db.session.commit()` — setup routes collect `pending_emails` and flush post-commit. Do not revert this order (a rolled-back transaction would leave signers with dead-link invitation emails).
