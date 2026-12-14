@@ -103,6 +103,14 @@ class Microsoft365SAMLAuth:
             raise SSOAuthError("SAML证书内容为空")
         
         return {
+            # 安全：强制校验 IdP 签名，未签名的响应/断言一律拒绝。
+            # python3-saml 默认 wantMessagesSigned/wantAssertionsSigned=False，
+            # 不显式声明时攻击者可伪造 SAMLResponse 冒充任意用户登录（含管理员）。
+            # 注意：启用后要求 Azure AD 应用已配置 SAML 签名证书（本项目已强制要求配置 IdP 证书）。
+            'security': {
+                'wantMessagesSigned': True,
+                'wantAssertionsSigned': True,
+            },
             'sp': {
                 'entityId': entity_id,
                 'assertionConsumerService': {
