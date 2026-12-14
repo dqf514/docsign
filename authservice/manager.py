@@ -3,6 +3,9 @@ import os
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
+# 与主应用统一使用北京时间（naive）；原 datetime.utcnow() 与全站时间口径差 8 小时
+from timezone_utils import get_beijing_time_naive
+
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
@@ -62,7 +65,7 @@ class PasswordManager:
         if self.get_password(resource_id):
             raise ValueError("Resource ID already exists")
 
-        now = datetime.utcnow().isoformat()
+        now = get_beijing_time_naive().isoformat()
         record = {
             "resource_id": resource_id,
             "label": label,
@@ -94,7 +97,7 @@ class PasswordManager:
                     record["notes"] = notes
                 if new_password:
                     record["password_hash"] = generate_password_hash(new_password)
-                record["updated_at"] = datetime.utcnow().isoformat()
+                record["updated_at"] = get_beijing_time_naive().isoformat()
                 updated = record
                 break
 
@@ -140,7 +143,7 @@ class PasswordManager:
                 "success": success,
                 "client_ip": client_ip,
                 "user_agent": user_agent[:256],
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": get_beijing_time_naive().isoformat(),
             }
         )
         # Limit log size to avoid unlimited growth

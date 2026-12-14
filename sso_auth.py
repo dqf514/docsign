@@ -117,10 +117,8 @@ class Microsoft365SAMLAuth:
                     'url': callback_url,
                     'binding': 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST'
                 },
-                'singleLogoutService': {
-                    'url': 'https://docs.tsaopc.cn/logout',
-                    'binding': 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect'
-                },
+                # 未实现单点注销（/logout 只清本地会话、不处理 SAML LogoutRequest），
+                # 不在元数据中声明不存在的 SLO 端点，避免误导 IdP
                 'NameIDFormat': 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
                 'x509cert': '',
                 'privateKey': ''

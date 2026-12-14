@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from timezone_utils import get_beijing_time_naive, get_beijing_timestamp, get_beijing_datetime_str, get_beijing_time_display, get_beijing_time_display_en
+from timezone_utils import get_beijing_time_naive, get_beijing_timestamp, get_beijing_datetime_str, get_beijing_time_display, get_beijing_time_display_en, format_beijing_time
 import qrcode
 from dotenv import load_dotenv
 from functools import wraps
@@ -272,6 +272,21 @@ def _record_login_failure(ip):
         cutoff = now - _LOGIN_FAIL_WINDOW
         for key in [k for k, v in _login_failures.items() if not v or v[-1] < cutoff]:
             del _login_failures[key]
+
+
+def _get_session_viewable(session_id):
+    """获取当前用户可查看的会话：所有者或 admin。
+
+    admin 的仪表盘列出所有人的会话，但详情路由原来只按所有者过滤，
+    导致 admin 点开任何会话都提示"无权限"。注意：仅供查看；
+    编辑/取消等操作仍限所有者本人（admin 的破坏性操作走 /admin/* 路由）。
+    """
+    session = SignatureSession.query.filter_by(id=session_id).first()
+    if not session:
+        return None
+    if session.user_id == current_user.id or current_user.role == 'admin':
+        return session
+    return None
 
 
 # ===== User Authentication Routes =====
@@ -1978,7 +1993,7 @@ def sequential_signature(session_id):
 @login_required
 def signature_status(session_id):
     """签名状态页面"""
-    signature_session = SignatureSession.query.filter_by(id=session_id, user_id=current_user.id).first()
+    signature_session = _get_session_viewable(session_id)  # 所有者或 admin 可查看
     if not signature_session:
         flash('Session does not exist or no access permission', 'error')
         return redirect(url_for('dashboard'))
@@ -3721,6 +3736,36 @@ def cleanup_old_signed_files():
         print(f"清理旧签名文件失败: {e}")
         return 0
 
+def run_startup_maintenance():
+    """启动时的轻量文件生命周期维护（幂等；逐条容错，多 worker 并发执行安全）
+
+    - output/：<session_id>/ 子目录下的合并/生成产物可由 uploads 原件与签名记录
+      按需重新生成，超过 30 天未写入的会话目录予以清理（下载路由需要时会自动重建）。
+    - 其余目录不自动清理：uploads/ 是用户原始文档、authservice/data 是密码与日志，
+      均不可再生，只允许通过管理功能显式删除。
+    """
+    try:
+        import shutil
+        import time
+        now = time.time()
+        
+        output_root = app.config['OUTPUT_FOLDER']
+        if not os.path.isdir(output_root):
+            return
+        for name in os.listdir(output_root):
+            dir_path = os.path.join(output_root, name)
+            try:
+                if not os.path.isdir(dir_path):
+                    continue
+                # 目录 mtime 会在其条目增删时更新，可近似代表"最后一次生成时间"
+                if now - os.path.getmtime(dir_path) > 30 * 86400:
+                    shutil.rmtree(dir_path, ignore_errors=True)
+                    print(f"startup maintenance: removed stale output dir {dir_path}")
+            except Exception as e:
+                print(f"startup maintenance: skip {dir_path}: {e}")
+    except Exception as e:
+        print(f"startup maintenance skipped: {e}")
+
 @app.template_global()
 def _(key):
     """翻译函数"""
@@ -4656,9 +4701,12 @@ def signature_completed(session_id):
         # 获取文档显示名称
         document_name = get_document_display_name(signature_session)
         
-        # 获取当前时间
-        from datetime import datetime
-        completion_time = get_beijing_datetime_str()
+        # 获取真实完成时间（原实现渲染"当前时间"，稍后重访会显示编造的时间戳）
+        latest_sig = Signature.query.filter_by(session_id=session_id).order_by(Signature.created_at.desc()).first()
+        if latest_sig and latest_sig.signed_at:
+            completion_time = format_beijing_time(latest_sig.signed_at)
+        else:
+            completion_time = get_beijing_datetime_str()
         
         # 获取联系邮箱（从会话创建者或系统配置）
         contact_email = "support@tpc.com"  # 可以配置为系统邮箱
@@ -4701,9 +4749,12 @@ def signature_already_completed(session_id):
         # 获取文档显示名称
         document_name = get_document_display_name(signature_session)
         
-        # 获取当前时间
-        from datetime import datetime
-        completion_time = get_beijing_datetime_str()
+        # 获取真实完成时间（原实现渲染"当前时间"，稍后重访会显示编造的时间戳）
+        latest_sig = Signature.query.filter_by(session_id=session_id).order_by(Signature.created_at.desc()).first()
+        if latest_sig and latest_sig.signed_at:
+            completion_time = format_beijing_time(latest_sig.signed_at)
+        else:
+            completion_time = get_beijing_datetime_str()
         
         # 获取联系邮箱
         contact_email = "support@tpc.com"  # 可以配置为系统邮箱
@@ -4750,18 +4801,19 @@ def admin_delete_session(session_id):
         if session.unique_filename and os.path.exists(f'uploads/{session.unique_filename}'):
             os.remove(f'uploads/{session.unique_filename}')
         
-        # 删除PDF页面图片
+        # 删除PDF页面图片（预览文件名为 {unique_filename}_page_{i}.png，
+        # unique_filename 本身已含 {session_id}_ 前缀；原实现多拼了一层 session_id 永远匹配不到）
         if session.unique_filename:
             base_name = session.unique_filename.replace('.pdf', '')
             static_dir = 'static'
             for file in os.listdir(static_dir):
-                if file.startswith(f'{session_id}_{base_name}_page_') and file.endswith('.png'):
+                if file.startswith(f'{base_name}_page_') and file.endswith('.png'):
                     os.remove(os.path.join(static_dir, file))
         
-        # 删除QR码图片
-        qr_file = f'static/qr_{session_id}.png'
-        if os.path.exists(qr_file):
-            os.remove(qr_file)
+        # 删除QR码图片（普通与访客签名两种命名都覆盖）
+        for qr_file in (f'static/qr_{session_id}.png', f'static/qr_guest_{session_id}.png'):
+            if os.path.exists(qr_file):
+                os.remove(qr_file)
         
         # 删除输出目录
         output_dir = f'output/{session_id}'
@@ -4956,6 +5008,12 @@ try:
         ensure_schema_migrations()
 except Exception as _schema_err:
     print(f'schema migration on import skipped: {_schema_err}')
+
+# 启动时的文件生命周期维护（清理 output/ 下可再生的过期产物；幂等，多 worker 并发安全）
+try:
+    run_startup_maintenance()
+except Exception as _maint_err:
+    print(f'startup maintenance on import skipped: {_maint_err}')
 
 if __name__ == '__main__':
     with app.app_context():
