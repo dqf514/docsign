@@ -578,7 +578,7 @@ class UserSearch {
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ query: query })
+                body: JSON.stringify({ query: query, session_id: '{{ session.id }}' })
             });
             
             if (!response.ok) {
