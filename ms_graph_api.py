@@ -61,7 +61,7 @@ class MSGraphUserSearch:
         }
         
         try:
-            response = requests.post(self.auth_url, data=token_data)
+            response = requests.post(self.auth_url, data=token_data, timeout=15)
             response.raise_for_status()
             
             token_info = response.json()
@@ -114,7 +114,7 @@ class MSGraphUserSearch:
             max_pages = 10  # 最多搜索10页，即9990个用户
             
             while len(matching_users) < max_results and page_count < max_pages:
-                response = requests.get(search_url, params=params, headers=headers)
+                response = requests.get(search_url, params=params, headers=headers, timeout=15)
                 response.raise_for_status()
                 
                 data = response.json()
@@ -194,7 +194,7 @@ class MSGraphUserSearch:
         }
         
         try:
-            response = requests.get(search_url, params=params, headers=headers)
+            response = requests.get(search_url, params=params, headers=headers, timeout=15)
             response.raise_for_status()
             
             data = response.json()
@@ -263,7 +263,7 @@ class MSGraphUserSearch:
         }
         
         try:
-            response = requests.get(user_url, headers=headers)
+            response = requests.get(user_url, headers=headers, timeout=15)
             response.raise_for_status()
             
             user = response.json()

@@ -1,7 +1,7 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired, FileAllowed
 from wtforms import StringField, PasswordField, EmailField, TextAreaField, SelectField, BooleanField, IntegerField, SubmitField, HiddenField
-from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange
+from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange, ValidationError
 from wtforms.widgets import TextArea
 
 class LoginForm(FlaskForm):
@@ -17,7 +17,7 @@ class RegisterForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired(), Length(min=3, max=80)])
     email = EmailField('Email Address', validators=[DataRequired(), Email()])
     display_name = StringField('Display Name', validators=[Optional(), Length(max=100)])
-    password = PasswordField('Password', validators=[DataRequired(), Length(min=6)])
+    password = PasswordField('Password', validators=[DataRequired(), Length(min=6, max=72)])  # bcrypt 上限 72 字节，超长会抛 ValueError 导致 500
     password2 = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password', message='Passwords do not match')])
     captcha = StringField('Verification Code', validators=[DataRequired(), Length(min=4, max=4)])
     language = SelectField('Language', choices=[('zh', 'Chinese'), ('en', 'English')], default='en')
@@ -91,7 +91,7 @@ class SequentialSignatureForm(FlaskForm):
 class PasswordChangeForm(FlaskForm):
     """修改密码表单"""
     current_password = PasswordField('当前密码', validators=[DataRequired()])
-    new_password = PasswordField('新密码', validators=[DataRequired(), Length(min=6)])
+    new_password = PasswordField('新密码', validators=[DataRequired(), Length(min=6, max=72)])  # bcrypt 上限 72 字节
     new_password2 = PasswordField('确认新密码', validators=[DataRequired(), EqualTo('new_password', message='密码不匹配')])
     submit = SubmitField('修改密码')
     
@@ -184,7 +184,7 @@ class UserManagementForm(FlaskForm):
     username = StringField('用户名', validators=[DataRequired(), Length(min=3, max=80)])
     email = StringField('邮箱', validators=[DataRequired(), Email()])
     display_name = StringField('显示名称', validators=[DataRequired(), Length(min=1, max=100)])
-    password = PasswordField('密码', validators=[Length(min=6, max=128)])
+    password = PasswordField('密码', validators=[Length(min=6, max=72)])  # bcrypt 上限 72 字节
     language = SelectField('语言', choices=[('zh', '中文'), ('en', 'English')], default='en')
     user_type = SelectField('用户类型', choices=[('local', '本地用户'), ('sso', 'SSO用户')], default='local')
     role = SelectField('角色', choices=[('user', '普通用户'), ('admin', '管理员')], default='user')
