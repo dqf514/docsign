@@ -128,6 +128,16 @@ def ensure_schema_migrations():
     """启动时补充缺失的数据库列（兼容无 Alembic 环境）"""
     from sqlalchemy import inspect, text
     inspector = inspect(db.engine)
+    # sso_user_mappings.metadata_json（SSO 用户扩展信息；原实现赋值给不存在的列，数据静默丢失）
+    try:
+        if 'sso_user_mappings' in inspector.get_table_names():
+            mapping_cols = {c['name'] for c in inspector.get_columns('sso_user_mappings')}
+            if 'metadata_json' not in mapping_cols:
+                with db.engine.connect() as conn:
+                    conn.execute(text('ALTER TABLE sso_user_mappings ADD COLUMN metadata_json TEXT'))
+                    conn.commit()
+    except Exception as _mig_err:
+        print(f'sso_user_mappings migration skipped: {_mig_err}')
     if 'signature_sessions' not in inspector.get_table_names():
         return
     columns = {c['name']: c for c in inspector.get_columns('signature_sessions')}
@@ -218,6 +228,52 @@ def create_pdf_preview(pdf_path, page_num=0, dpi=200):
         print(f"Failed to create PDF preview: {e}")
         return None
 
+# ===== 安全辅助 =====
+def _is_safe_redirect_url(target):
+    """只允许同站相对跳转，防开放重定向滥用（登录 next、SSO return_to 共用）"""
+    if not target:
+        return False
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(target)
+    except ValueError:
+        return False
+    # 拒绝带协议/主机的 URL，以及 // 开头的协议相对地址
+    return not parts.scheme and not parts.netloc and not target.startswith('//')
+
+
+def _client_ip() -> str:
+    """取客户端 IP：X-Forwarded-For 只信第一段（最接近真实客户端）"""
+    xff = request.headers.get('X-Forwarded-For', '')
+    return xff.split(',')[0].strip() or request.remote_addr or 'unknown'
+
+
+# 登录失败限流（进程内计数，按 gunicorn worker 各自统计；
+# 如需精确全局限流应换 Redis 等共享存储）
+import time as _time_mod
+from collections import defaultdict as _defaultdict_mod
+
+_login_failures = _defaultdict_mod(list)
+_LOGIN_FAIL_WINDOW = 900    # 统计窗口（秒）
+_LOGIN_FAIL_MAX = 10        # 窗口内最大失败次数
+
+
+def _login_rate_limited(ip):
+    now = _time_mod.time()
+    failures = [t for t in _login_failures[ip] if now - t < _LOGIN_FAIL_WINDOW]
+    _login_failures[ip] = failures
+    return len(failures) >= _LOGIN_FAIL_MAX
+
+
+def _record_login_failure(ip):
+    now = _time_mod.time()
+    _login_failures[ip].append(now)
+    if len(_login_failures) > 4096:  # 防止 IP 条目无限增长
+        cutoff = now - _LOGIN_FAIL_WINDOW
+        for key in [k for k, v in _login_failures.items() if not v or v[-1] < cutoff]:
+            del _login_failures[key]
+
+
 # ===== User Authentication Routes =====
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -235,6 +291,11 @@ def login():
     registration_enabled = SystemConfig.is_registration_enabled()
     
     if form.validate_on_submit():
+        # 登录限流：同一 IP 连续失败多次后暂时拒绝（防暴力破解）
+        client_ip = _client_ip()
+        if _login_rate_limited(client_ip):
+            flash('Too many failed login attempts, please try again later', 'error')
+            return render_template('auth/login.html', form=form, captcha_image=generate_captcha_view(), sso_configs=sso_configs, registration_enabled=registration_enabled)
         # Validate captcha
         if not validate_captcha(form.captcha.data):
             flash('Verification code error', 'error')
@@ -247,10 +308,14 @@ def login():
             user.last_login = get_beijing_time_naive()
             db.session.commit()
             clear_captcha()
+            _login_failures.pop(client_ip, None)
             
             next_page = request.args.get('next')
-            return redirect(next_page) if next_page else redirect(url_for('dashboard'))
+            if next_page and _is_safe_redirect_url(next_page):
+                return redirect(next_page)
+            return redirect(url_for('dashboard'))
         else:
+            _record_login_failure(client_ip)
             flash('Username or password error', 'error')
     
     return render_template('auth/login.html', form=form, captcha_image=generate_captcha_view(), sso_configs=sso_configs, registration_enabled=registration_enabled)
@@ -340,19 +405,22 @@ def sso_login(provider):
             flash(f'Unsupported SSO provider: {provider}', 'error')
             return redirect(url_for('login'))
         
-        # 生成状态参数防止CSRF攻击
+        # 生成状态参数防止CSRF攻击（作为 RelayState 随 SAML 请求发送）
         state = secrets.token_urlsafe(32)
         session['sso_state'] = state
         session['sso_config_id'] = sso_config.id
         
+        # 获取重定向URL（仅允许同站相对地址，防开放重定向）；
+        # RelayState 只能携带一个值，真实跳转目标存入 session，回调时取回
+        next_page = request.args.get('next')
+        redirect_uri = next_page if next_page and _is_safe_redirect_url(next_page) else url_for('dashboard')
+        session['sso_return_to'] = redirect_uri
+        
         # 获取认证处理器
         auth_handler = SSOManager.get_auth_handler(sso_config)
         
-        # 获取重定向URL
-        redirect_uri = request.args.get('next', url_for('dashboard'))
-        
-        # 获取授权URL
-        auth_url = auth_handler.get_authorization_url(redirect_uri=redirect_uri)
+        # 获取授权URL：state 作为 RelayState 发送
+        auth_url = auth_handler.get_authorization_url(relay_state=state)
         
         return redirect(auth_url)
         
@@ -368,21 +436,22 @@ def sso_login(provider):
 def sso_callback(provider):
     """SSO认证回调"""
     try:
-        # 获取SSO配置
-        sso_config = SSOConfig.query.filter_by(provider=provider, is_enabled=True).first()
+        # 验证状态参数（强制校验：缺失或不匹配一律拒绝，防登录CSRF/伪造回调）
+        # SAML HTTP-POST 绑定的 RelayState 在表单体中，同时兼容 GET 查询串
+        relay_state = request.form.get('RelayState') or request.args.get('RelayState')
+        try:
+            config_id, return_to = SSOManager.validate_callback_state(relay_state)
+        except SSOAuthError as e:
+            flash(f'State verification failed: {str(e)}', 'error')
+            return redirect(url_for('login'))
+        
+        # 获取SSO配置（优先用发起登录时那条，避免同 provider 多配置时不一致）
+        sso_config = SSOConfig.query.get(config_id) if config_id else None
+        if not sso_config or not sso_config.is_enabled:
+            sso_config = SSOConfig.query.filter_by(provider=provider, is_enabled=True).first()
         if not sso_config:
             flash(f'Unsupported SSO provider: {provider}', 'error')
             return redirect(url_for('login'))
-        
-        # 验证状态参数（防止CSRF攻击）
-        state = request.args.get('RelayState')
-        if state:
-            # 验证状态参数
-            try:
-                SSOManager.validate_callback_state(state)
-            except SSOAuthError as e:
-                flash(f'State verification failed: {str(e)}', 'error')
-                return redirect(url_for('login'))
         
         # 获取认证处理器
         auth_handler = SSOManager.get_auth_handler(sso_config)
@@ -399,11 +468,9 @@ def sso_callback(provider):
         # 登录用户
         login_user(user)
         
-        # 获取重定向URL
-        redirect_uri = request.args.get('RelayState') or url_for('dashboard')
-        
+        # 跳转目标来自 session（发起时已校验为同站相对地址）
         flash('SSO authentication successful, welcome back!', 'success')
-        return redirect(redirect_uri)
+        return redirect(return_to if return_to and _is_safe_redirect_url(return_to) else url_for('dashboard'))
         
     except SSOAuthError as e:
         flash(f'SSO authentication error: {str(e)}', 'error')
@@ -506,14 +573,16 @@ def dashboard():
             (SignatureSession.is_guest.is_(False)) | (SignatureSession.is_guest.is_(None))
         )
         total_sessions = non_guest.count()
-        active_sessions = non_guest.filter_by(status='active').count()
+        # 修复：'active' 状态从未存在过（全仓库无写入点），统计恒为 0；
+        # 改为统计所有未完结（非 completed/cancelled）的会话
+        active_sessions = non_guest.filter(~SignatureSession.status.in_(['completed', 'cancelled'])).count()
         completed_sessions = non_guest.filter_by(status='completed').count()
     else:
         base_q = SignatureSession.query.filter_by(user_id=current_user.id).filter(
             (SignatureSession.is_guest.is_(False)) | (SignatureSession.is_guest.is_(None))
         )
         total_sessions = base_q.count()
-        active_sessions = base_q.filter_by(status='active').count()
+        active_sessions = base_q.filter(~SignatureSession.status.in_(['completed', 'cancelled'])).count()
         completed_sessions = base_q.filter_by(status='completed').count()
     
     return render_template('dashboard.html', 
@@ -1365,6 +1434,10 @@ def single_signature(session_id):
             
             print(f"更新会话信息完成")
             
+            # 先提交再发邮件（避免事务回滚后签名人收到死链邮件）
+            db.session.commit()
+            print(f"数据库提交成功")
+            
             # 发送邮件
             if form.signer_email.data:
                 print(f"准备发送邮件到: {form.signer_email.data}")
@@ -1483,6 +1556,7 @@ def distribute_signature(session_id):
             # 使用新的邮件配置系统
             email_config = get_user_email_config(current_user)
             print(f"邮件配置: {'存在' if email_config else '不存在'}")
+            pending_emails = []  # 先收集、commit 后再统一发送（避免事务回滚后产生死链邮件）
             
             for signer in signers_data:
                 print(f"处理签名人: {signer}")
@@ -1504,7 +1578,7 @@ def distribute_signature(session_id):
                 db.session.add(distribution)
                 print(f"创建分发记录: {distribution_id}")
                 
-                # 发送邮件
+                # 构建邮件内容（发送推迟到 commit 之后）
                 if email_config:
                     print(f"准备发送邮件到: {signer['email']}")
                     
@@ -1528,14 +1602,7 @@ def distribute_signature(session_id):
                             language='en'
                         )
                     
-                    success, message = send_email_with_config(
-                        to_email=signer['email'],
-                        subject=email_subject,
-                        body=email_template,
-                        email_config=email_config
-                    )
-                    
-                    print(f"邮件发送结果: {success}, 消息: {message}")
+                    pending_emails.append((signer['email'], email_subject, email_template))
                 else:
                     print(f"跳过邮件发送: email_config={'存在' if email_config else '不存在'}")
             
@@ -1543,6 +1610,19 @@ def distribute_signature(session_id):
             signature_session.status = 'distributed'
             db.session.commit()
             print(f"数据库提交成功")
+            
+            # commit 成功后统一发送邀请邮件（单封失败不影响已创建的分发记录）
+            for to_email, subject, body in pending_emails:
+                try:
+                    success, message = send_email_with_config(
+                        to_email=to_email,
+                        subject=subject,
+                        body=body,
+                        email_config=email_config
+                    )
+                    print(f"邮件发送结果: {success}, 消息: {message}")
+                except Exception as email_err:
+                    print(f"邮件发送失败: {email_err}")
             
             flash(f'Successfully distributed to {len(signers_data)} signers', 'success')
             return redirect(url_for('signature_status', session_id=session_id))
@@ -1594,6 +1674,7 @@ def collaborative_signature(session_id):
                 return render_template('collaborative_signature.html', form=form, session=signature_session, areas=areas)
             
             email_config = get_user_email_config(current_user)
+            pending_emails = []  # 先收集、commit 后再统一发送（避免事务回滚后产生死链邮件）
             
             # 按签名人分组区域分配
             signer_assignments = {}
@@ -1671,20 +1752,24 @@ def collaborative_signature(session_id):
                     # 使用英文邮件主题
                     email_subject = f"Document Signature Request: {get_document_display_name(signature_session)}"
                     
-                    try:
-                        send_email_with_config(
-                            to_email=signer_info['email'],
-                            subject=email_subject,
-                            body=email_template,
-                            email_config=email_config
-                        )
-                    except Exception as e:
-                        print(f"发送邮件失败: {e}")
-                        # 邮件发送失败不影响整个流程
+                    # 收集邮件，commit 后统一发送（单封失败不影响已创建的分发记录）
+                    pending_emails.append((signer_info['email'], email_subject, email_template))
             
             # 更新会话状态
             signature_session.status = 'collaborative'
             db.session.commit()
+            
+            # commit 成功后统一发送邀请邮件（单封失败不影响已创建的分发记录）
+            for to_email, subject, body in pending_emails:
+                try:
+                    send_email_with_config(
+                        to_email=to_email,
+                        subject=subject,
+                        body=body,
+                        email_config=email_config
+                    )
+                except Exception as email_err:
+                    print(f"邮件发送失败: {email_err}")
             
             flash('Collaborative signature setup completed', 'success')
             return redirect(url_for('signature_status', session_id=session_id))
@@ -1750,6 +1835,7 @@ def sequential_signature(session_id):
             
             # 获取邮件配置
             email_config = get_user_email_config(current_user)
+            pending_emails = []  # 先收集、commit 后再统一发送（避免事务回滚后产生死链邮件）
             
             # 检查是否已经存在分发记录，避免重复创建
             existing_distributions = DistributionRecord.query.filter_by(session_id=session_id).count()
@@ -1857,25 +1943,26 @@ def sequential_signature(session_id):
                         )
                         email_subject = f"Document Signature Request - Step {signer['order']} of {len(signers_data)}"
                         
-                        try:
-                            print(f"发送邮件到: {signer['email']}")
-                            print(f"邮件主题: {email_subject}")
-                            send_email_with_config(
-                                to_email=signer['email'],
-                                subject=email_subject,
-                                body=email_template,
-                                email_config=email_config
-                            )
-                            print(f"邮件发送成功: {signer['email']}")
-                        except Exception as e:
-                            print(f"发送邮件失败: {e}")
-                            flash(f'发送邮件失败: {str(e)}', 'warning')
+                        # 收集邮件，commit 后统一发送（避免事务回滚后产生死链邮件）
+                        pending_emails.append((signer['email'], email_subject, email_template))
                     else:
                         print(f"未找到第一个签名人的分发记录")
             
             # 更新会话状态
             signature_session.status = 'sequential'
             db.session.commit()
+            
+            # commit 成功后统一发送邀请邮件（单封失败不影响已创建的分发记录）
+            for to_email, subject, body in pending_emails:
+                try:
+                    send_email_with_config(
+                        to_email=to_email,
+                        subject=subject,
+                        body=body,
+                        email_config=email_config
+                    )
+                except Exception as email_err:
+                    print(f"邮件发送失败: {email_err}")
             
             flash('Sequential signature setup completed', 'success')
             return redirect(url_for('signature_status', session_id=session_id))
@@ -2098,6 +2185,9 @@ def submit_signature(session_id):
                 return jsonify({'success': False, 'message': '签名链接无效或已失效'})
             if distribution.status == 'signed':
                 return jsonify({'success': False, 'message': '该分发记录已完成签名，请勿重复提交'})
+            # 顺序签名：只有当前激活（pending）的步骤可提交，禁止越序签名
+            if signature_session.signature_type == 'sequential' and distribution.status != 'pending':
+                return jsonify({'success': False, 'message': '请按顺序签名，当前轮到您之前的签名人尚未完成'})
             signer_name = distribution.signer_name
 
         # 安全：提交的 area_id 必须全部属于本会话
@@ -2225,6 +2315,9 @@ def submit_signature(session_id):
                             # 激活下一个签名人
                             next_distribution.status = 'pending'
                             
+                            # 先提交状态变更再发邮件（避免事务回滚后下一位收到死链邮件）
+                            db.session.commit()
+                            
                             # 发送邮件通知下一个签名人
                             # 获取文档发起人的邮件配置
                             session_owner = User.query.filter_by(id=signature_session.user_id).first()
@@ -2308,13 +2401,12 @@ def submit_signature(session_id):
             should_send_email = True
             
         elif signature_session.signature_type in ['collaborative', 'sequential']:
-            # 协作签名和顺序签名：所有人签完才算完成
-            # 使用更准确的计数方式：统计不同的签名人数量
-            total_signers = len(signature_session.distributions)
-            completed_signers = db.session.query(Signature.signer_name).filter_by(session_id=session_id).distinct().count()
-            should_send_email = (completed_signers == total_signers)
+            # 协作签名和顺序签名：所有人签完才算完成。
+            # 按分发记录状态判断（原实现按 distinct signer_name 计数，
+            # 重名或一人两名时完成邮件永远不发）
+            should_send_email = session_completed
             
-            print(f"Signature completion check - Total signers: {total_signers}, Completed signers: {completed_signers}")
+            print(f"Signature completion check - session_completed: {session_completed}")
         
         # 更新会话状态
         if session_completed:
@@ -2793,7 +2885,10 @@ def password_settings():
     form = PasswordChangeForm()
     
     if form.validate_on_submit():
-        if check_password(form.current_password.data, current_user.password_hash):
+        if not current_user.password_hash:
+            # SSO 用户没有本地密码（password_hash=None），原实现直接 .encode() 导致 500
+            flash('该账号通过 SSO 创建，未设置本地密码，不支持修改密码', 'warning')
+        elif check_password(form.current_password.data, current_user.password_hash):
             current_user.password_hash = hash_password(form.new_password.data)
             db.session.commit()
             flash('密码已更新', 'success')
@@ -3096,9 +3191,8 @@ def generate_my_signature_pdf_api(session_id, area_id):
         
         return jsonify({
             'success': True,
-            'pdf_url': pdf_url,
-            'pdf_path': pdf_path
-        })
+            'pdf_url': pdf_url
+        })  # 不返回服务器文件系统路径（信息泄露）
         
     except Exception as e:
         print(f"Error in generate_my_signature_pdf_api: {e}")
@@ -3107,20 +3201,26 @@ def generate_my_signature_pdf_api(session_id, area_id):
 @app.route('/api/view_pdf/<filename>')
 @login_required
 def view_pdf(filename):
-    """查看PDF文件"""
+    """查看PDF文件（仅允许访问本人会话目录下的文件；admin 可访问全部）"""
     try:
         from flask import send_file
         import os
         
-        # 查找PDF文件
+        # 查找PDF文件（output/ 按 output/<session_id>/xxx.pdf 组织）
+        # 安全：校验文件所属会话的归属，防止任何登录用户凭文件名读取他人的已签文档
         pdf_path = None
         for root, dirs, files in os.walk('output'):
             if filename in files:
-                pdf_path = os.path.join(root, filename)
-                break
+                candidate = os.path.join(root, filename)
+                rel = os.path.relpath(candidate, 'output')
+                owner_session_id = rel.split(os.sep)[0]
+                owner_session = SignatureSession.query.filter_by(id=owner_session_id).first()
+                if owner_session and (current_user.role == 'admin' or owner_session.user_id == current_user.id):
+                    pdf_path = candidate
+                    break
         
         if not pdf_path or not os.path.exists(pdf_path):
-            return "PDF file not found", 404
+            return "PDF file not found or access denied", 404
         
         return send_file(
             pdf_path,
@@ -3156,9 +3256,8 @@ def generate_signed_document_pdf_api(session_id):
         
         return jsonify({
             'success': True,
-            'pdf_url': pdf_url,
-            'pdf_path': pdf_path
-        })
+            'pdf_url': pdf_url
+        })  # 不返回服务器文件系统路径（信息泄露）
         
     except Exception as e:
         print(f"Error in generate_signed_document_pdf_api: {e}")
@@ -3186,9 +3285,8 @@ def generate_all_signatures_pdf_api(session_id):
         
         return jsonify({
             'success': True,
-            'pdf_url': pdf_url,
-            'pdf_path': pdf_path
-        })
+            'pdf_url': pdf_url
+        })  # 不返回服务器文件系统路径（信息泄露）
         
     except Exception as e:
         print(f"Error in generate_all_signatures_pdf_api: {e}")
@@ -3216,9 +3314,8 @@ def generate_partial_signatures_pdf_api(session_id):
         
         return jsonify({
             'success': True,
-            'pdf_url': pdf_url,
-            'pdf_path': pdf_path
-        })
+            'pdf_url': pdf_url
+        })  # 不返回服务器文件系统路径（信息泄露）
         
     except Exception as e:
         print(f"Error in generate_partial_signatures_pdf_api: {e}")
@@ -4746,7 +4843,8 @@ def generate_qrcode_current():
         print(f"二维码生成失败: {str(e)}")
         return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", 500
 
-@app.route('/api/signature_status/<int:session_id>')
+# 修复：session_id 是 32 位 hex 字符串，<int:> 转换器导致前端每 3 秒的完成轮询永远 404（功能全灭）
+@app.route('/api/signature_status/<session_id>')
 def check_signature_status(session_id):
     """检查签名状态API"""
     try:
@@ -4817,6 +4915,15 @@ def search_users():
             
         query = data.get('query', '').strip()
         max_results = min(int(data.get('limit', 10)), 20)  # 限制最大结果数
+        
+        # 安全：搜索必须绑定到调用者自己拥有的签名会话（admin 豁免），
+        # 防止任意注册账号把此接口当作开放的 Azure AD 目录枚举入口
+        session_id = data.get('session_id')
+        if current_user.role != 'admin' and (
+            not session_id or not SignatureSession.query.filter_by(
+                id=session_id, user_id=current_user.id).first()
+        ):
+            return jsonify({'success': False, 'message': '无权限'}), 403
         
         if not query or len(query) < 2:
             return jsonify({'success': True, 'users': []})
