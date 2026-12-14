@@ -380,6 +380,10 @@ class SSOUserMapping(db.Model):
     sso_email = db.Column(db.String(255))  # SSO提供商的邮箱
     sso_username = db.Column(db.String(255))  # SSO提供商的用户名
     
+    # 扩展信息（JSON字符串：部门/职位/电话等）
+    # 修复：原实现赋值给不存在的 metadata 列（实为声明基类保留属性），数据静默丢失
+    metadata_json = db.Column(db.Text)
+    
     # 统计信息
     login_count = db.Column(db.Integer, default=0)  # 登录次数
     last_login_at = db.Column(db.DateTime)  # 最后登录时间

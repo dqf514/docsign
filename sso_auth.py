@@ -139,7 +139,7 @@ class Microsoft365SAMLAuth:
             }
         }
     
-    def get_authorization_url(self, redirect_uri=None):
+    def get_authorization_url(self, redirect_uri=None, relay_state=None):
         """获取SAML授权URL"""
         try:
             from flask import has_request_context
@@ -178,7 +178,9 @@ class Microsoft365SAMLAuth:
             auth = OneLogin_Saml2_Auth(req, saml_settings)
             
             # 返回SAML SSO URL
-            return auth.login(return_to=redirect_uri)
+            # state 作为 RelayState 随 SAML 请求发送（调用方已把真实跳转目标存入 session['sso_return_to']）；
+            # 兼容旧调用：未传 relay_state 时仍以 redirect_uri 作为 RelayState
+            return auth.login(return_to=relay_state or redirect_uri)
             
         except Exception as e:
             raise SSOAuthError(f"生成SAML授权URL失败: {str(e)}")
@@ -422,7 +424,7 @@ class Microsoft365SAMLAuth:
                     login_count=1
                 )
                 
-                # 保存额外的用户信息到metadata字段
+                # 保存额外的用户信息到 metadata_json 字段
                 metadata = {
                     'full_name': full_name,
                     'first_name': first_name,
@@ -433,7 +435,7 @@ class Microsoft365SAMLAuth:
                     'created_from_sso': True,
                     'sso_provider': self.config.provider
                 }
-                sso_mapping.metadata = json.dumps(metadata, ensure_ascii=False)
+                sso_mapping.metadata_json = json.dumps(metadata, ensure_ascii=False)  # 修复：原 metadata 列不存在（声明基类保留属性），数据从未落库
                 db.session.add(sso_mapping)
             else:
                 raise SSOAuthError("用户不存在且未启用自动创建用户功能")
@@ -541,18 +543,27 @@ class SSOManager:
             return False, f"测试失败: {str(e)}"
     
     @staticmethod
-    def validate_callback_state(state):
-        """验证回调状态参数"""
+    def validate_callback_state(relay_state):
+        """验证 SAML 回调 state 参数（强制校验：缺失或不匹配一律拒绝）
+
+        返回 (config_id, return_to)：
+        - config_id: 发起登录时使用的 SSO 配置 ID（避免同 provider 多配置时
+          登录与回调查询到不同配置）
+        - return_to: 发起时存入 session 的跳转目标（调用方需再做同站校验）
+        """
+        if not relay_state:
+            raise SSOAuthError("回调缺少 state 参数（RelayState），拒绝处理")
         session_state = session.get('sso_state')
-        if not session_state or session_state != state:
+        if not session_state or session_state != relay_state:
             raise SSOAuthError("无效的状态参数，可能存在CSRF攻击")
         
         # 清除session中的状态
         session.pop('sso_state', None)
         config_id = session.pop('sso_config_id', None)
+        return_to = session.pop('sso_return_to', None)
         
         if not config_id:
             raise SSOAuthError("无法找到SSO配置信息")
         
-        return SSOConfig.query.get(config_id)
+        return config_id, return_to
 
