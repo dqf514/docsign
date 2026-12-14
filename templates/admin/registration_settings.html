@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}Registration Settings - {{ _('app_name') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-person-plus me-2"></i>Registration Settings
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="registrationSettingsForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="mb-4">
+                                    <h5 class="border-bottom pb-2 mb-3">
+                                        <i class="bi bi-gear me-2"></i>User Registration Control
+                                    </h5>
+                                    
+                                    <div class="alert alert-info">
+                                        <i class="bi bi-info-circle me-2"></i>
+                                        <strong>Registration Control:</strong>
+                                        <p class="mb-0 mt-2">
+                                            When registration is enabled, new users can create accounts through the registration page. 
+                                            When disabled, only administrators can create user accounts.
+                                        </p>
+                                    </div>
+                                    
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" id="registration_enabled" 
+                                               name="registration_enabled" {{ 'checked' if registration_enabled else '' }}>
+                                        <label class="form-check-label" for="registration_enabled">
+                                            <strong>Enable User Registration</strong>
+                                        </label>
+                                        <div class="form-text">
+                                            Allow new users to register accounts through the registration page
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="alert alert-warning" id="registrationWarning" style="display: none;">
+                                        <i class="bi bi-exclamation-triangle me-2"></i>
+                                        <strong>Warning:</strong>
+                                        <p class="mb-0">
+                                            Disabling registration will hide the registration link on the login page. 
+                                            Only administrators will be able to create new user accounts.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="mb-4">
+                                    <h5 class="border-bottom pb-2 mb-3">
+                                        <i class="bi bi-shield-check me-2"></i>Security Settings
+                                    </h5>
+                                    
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" id="require_email_verification" 
+                                               name="require_email_verification" {{ 'checked' if require_email_verification else '' }}>
+                                        <label class="form-check-label" for="require_email_verification">
+                                            <strong>Require Email Verification</strong>
+                                        </label>
+                                        <div class="form-text">
+                                            New users must verify their email address before they can log in
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" id="auto_approve_users" 
+                                               name="auto_approve_users" {{ 'checked' if auto_approve_users else '' }}>
+                                        <label class="form-check-label" for="auto_approve_users">
+                                            <strong>Auto-approve New Users</strong>
+                                        </label>
+                                        <div class="form-text">
+                                            Automatically activate new user accounts without requiring administrator approval
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+                            </a>
+                            <button type="submit" class="btn btn-primary" id="saveButton">
+                                <i class="bi bi-check-circle me-2"></i>Save Settings
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const registrationEnabled = document.getElementById('registration_enabled');
+    const registrationWarning = document.getElementById('registrationWarning');
+    const saveButton = document.getElementById('saveButton');
+    
+    // Show/hide warning based on registration status
+    function toggleWarning() {
+        if (!registrationEnabled.checked) {
+            registrationWarning.style.display = 'block';
+        } else {
+            registrationWarning.style.display = 'none';
+        }
+    }
+    
+    // Initial state
+    toggleWarning();
+    
+    // Listen for changes
+    registrationEnabled.addEventListener('change', toggleWarning);
+    
+    // Form submission
+    document.getElementById('registrationSettingsForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // Show loading state
+        saveButton.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Saving...';
+        saveButton.disabled = true;
+        
+        // Get form data
+        const formData = new FormData(this);
+        
+        // Submit via fetch
+        fetch('{{ url_for("admin_registration_settings") }}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            } else {
+                // If not JSON, it's probably an HTML error page
+                throw new Error('Server returned HTML instead of JSON. Status: ' + response.status);
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                // Show success message
+                showAlert('Settings saved successfully!', 'success');
+            } else {
+                // Show error message
+                showAlert('Failed to save settings: ' + (data.message || 'Unknown error'), 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error saving settings:', error);
+            showAlert('Failed to save settings: ' + error.message, 'danger');
+        })
+        .finally(() => {
+            // Reset button state
+            saveButton.innerHTML = '<i class="bi bi-check-circle me-2"></i>Save Settings';
+            saveButton.disabled = false;
+        });
+    });
+    
+    function showAlert(message, type) {
+        // Remove existing alerts
+        const existingAlerts = document.querySelectorAll('.alert-dismissible');
+        existingAlerts.forEach(alert => alert.remove());
+        
+        // Create new alert
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        // Insert at top of card body
+        const cardBody = document.querySelector('.card-body');
+        cardBody.insertBefore(alertDiv, cardBody.firstChild);
+        
+        // Auto-dismiss after 5 seconds
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+});
+</script>
+{% endblock %}

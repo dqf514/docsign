@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signature Already Completed - TPC Docs-Sign System</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/5.1.3/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='vendor/font-awesome/6.0.0/css/all.min.css') }}" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #34495e;
+            --secondary-color: #e74c3c;
+            --warning-color: #ffc107;
+            --neutral-color: #6c757d;
+            --light-bg: #f8f9fa;
+            --text-color: #2c3e50;
+            --border-color: #dee2e6;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            background: var(--light-bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+            color: var(--text-color);
+            line-height: 1.5;
+        }
+        
+        .warning-container {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            padding: 60px 40px;
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            position: relative;
+        }
+        
+        .warning-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--warning-color);
+        }
+        
+        .logo-container {
+            margin-bottom: 30px;
+        }
+        
+        .logo {
+            max-width: 120px;
+            height: auto;
+        }
+        
+        .warning-icon {
+            font-size: 4rem;
+            color: var(--warning-color);
+            margin-bottom: 20px;
+        }
+        
+        .warning-title {
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 15px;
+            line-height: 1.2;
+            letter-spacing: -0.5px;
+        }
+        
+        .warning-message {
+            font-size: 1.1rem;
+            color: var(--neutral-color);
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        
+        .signature-details {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-left: 4px solid var(--warning-color);
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+        
+        .detail-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .detail-label {
+            color: #856404;
+            font-weight: 500;
+        }
+        
+        .detail-value {
+            color: var(--text-color);
+            font-weight: 600;
+        }
+        
+        .info-message {
+            font-size: 1rem;
+            color: var(--neutral-color);
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .btn-custom {
+            padding: 12px 30px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.2s ease;
+            border: 1px solid;
+            cursor: pointer;
+        }
+        
+        .btn-warning-custom {
+            background: var(--warning-color);
+            border-color: var(--warning-color);
+            color: var(--text-color);
+        }
+        
+        .btn-warning-custom:hover {
+            background: #e0a800;
+            border-color: #e0a800;
+            color: var(--text-color);
+        }
+        
+        .btn-secondary-custom {
+            background: var(--neutral-color);
+            border-color: var(--neutral-color);
+            color: #ffffff;
+        }
+        
+        .btn-secondary-custom:hover {
+            background: #5a6268;
+            border-color: #5a6268;
+            color: #ffffff;
+        }
+        
+        .footer-note {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--neutral-color);
+        }
+        
+        .security-note {
+            background: #e7f3ff;
+            border: 1px solid #b3d7ff;
+            border-left: 4px solid var(--primary-color);
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .security-note p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--text-color);
+        }
+        
+        @media (max-width: 576px) {
+            .warning-container {
+                padding: 40px 20px;
+                margin: 10px;
+            }
+            
+            .warning-title {
+                font-size: 1.5rem;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn-custom {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="warning-container">
+        <div class="logo-container">
+            <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" class="logo">
+        </div>
+        
+        <div class="warning-icon">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        
+        <h1 class="warning-title">Signature Already Completed</h1>
+        
+        <p class="warning-message">
+            This document has already been signed by you. Please do not attempt to sign again 
+            as duplicate signatures are not permitted for security reasons.
+        </p>
+        
+        <div class="signature-details">
+            <div class="detail-item">
+                <span class="detail-label">Document:</span>
+                <span class="detail-value">{{ document_name }}</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Signer:</span>
+                <span class="detail-value">{{ signer_name }}</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Completed:</span>
+                <span class="detail-value">{{ completion_time }}</span>
+            </div>
+        </div>
+        
+        <div class="security-note">
+            <p><i class="fas fa-shield-alt me-2"></i><strong>Security Notice:</strong> Each signature link can only be used once to prevent unauthorized access and ensure document integrity.</p>
+        </div>
+        
+        <p class="info-message">
+            If you believe this is an error or need to make changes to your signature, 
+            please contact the document initiator or our support team for assistance.
+        </p>
+        
+        <div class="action-buttons">
+            <a href="javascript:window.close();" class="btn btn-custom btn-warning-custom">
+                <i class="fas fa-times me-2"></i>Close Window
+            </a>
+        </div>
+        
+        <div class="footer-note">
+            <p>This is an automated security notice from TPC Docs-Sign System.</p>
+            <p>For assistance, please contact our support team.</p>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='vendor/bootstrap/5.1.3/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

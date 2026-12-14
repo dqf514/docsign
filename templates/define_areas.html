@@ -1,0 +1,1093 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('define_areas_title') }} - {{ session.session_name }}{% endblock %}
+
+{% block content %}
+<!-- 固定顶部操作栏 -->
+<div class="fixed-top-bar">
+    <div class="container-custom">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <h5 class="mb-0 me-4">
+                    <i class="bi bi-pencil me-2"></i>{{ _('define_areas_title') }}
+                </h5>
+                <span class="badge bg-info">{{ get_filename_without_ext(session.filename) }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="btn-group" role="group">
+                    <input type="radio" class="btn-check" name="area-type" id="signature-type" value="signature" checked>
+                    <label class="btn btn-outline-primary" for="signature-type">
+                        <i class="bi bi-pen me-1"></i>{{ _('signature_area') }}
+                    </label>
+                    
+                    <input type="radio" class="btn-check" name="area-type" id="date-type" value="date">
+                    <label class="btn btn-outline-success" for="date-type">
+                        <i class="bi bi-calendar me-1"></i>{{ _('date_area') }}
+                    </label>
+                </div>
+                
+                <button type="button" class="btn btn-warning" id="clear-areas">
+                    <i class="bi bi-eraser me-1"></i>{{ _('clear_all_areas') }}
+                </button>
+
+                <div class="btn-group" role="group" title="{{ _('rotate_all_pages') }}">
+                    <button type="button" class="btn btn-outline-light btn-sm rotate-all-btn" data-direction="-90" title="{{ _('rotate_counterclockwise') }}">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm rotate-all-btn" data-direction="90" title="{{ _('rotate_clockwise') }}">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm rotate-all-btn" data-direction="180" title="{{ _('rotate_180') }}">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                </div>
+
+                <button type="button" class="btn btn-info" id="free-sign-btn" title="{{ _('free_sign_desc') }}">
+                    <i class="bi bi-pencil-square me-1"></i>{{ _('free_sign') }}
+                </button>
+                
+                <button type="button" class="btn btn-success" id="save-areas" disabled>
+                    <i class="bi bi-save me-2"></i>{{ _('save_and_continue') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 主内容区域 -->
+<div class="main-content-with-fixed-bar">
+    <div class="container-custom">
+        <div class="row">
+            <!-- 左侧：PDF页面显示区域 -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle me-2"></i>
+                            <strong>{{ _('operation_instructions') }}：</strong>
+                            <ul class="mb-0 mt-2">
+                                <li>{{ _('instruction_1') }}</li>
+                                <li>{{ _('instruction_2') }}</li>
+                                <li>{{ _('instruction_3') }}</li>
+                                <li>{{ _('instruction_4') }}</li>
+                                <li>{{ _('instruction_5') }}</li>
+                            </ul>
+                            <div class="mt-2 p-2 bg-light rounded">
+                                <small class="text-muted">
+                                    <i class="bi bi-bug me-1"></i>
+                                    <span id="debug-info">Ready - Click any page to start selecting areas</span>
+                                </small>
+                            </div>
+                        </div>
+                        
+                        <!-- PDF页面显示区域 -->
+                        <div id="pdf-container" class="border rounded p-3" style="background-color: #f8f9fa; min-height: 600px;">
+                            {% for page in session.pages %}
+                            <div class="pdf-page mb-4" data-page="{{ page.page_num }}" style="position: relative; display: inline-block;">
+                                <div class="page-header mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                    <span class="badge bg-secondary">{{ _('page_num').format(page.page_num + 1) }}</span>
+                                    <div class="btn-group btn-group-sm page-rotate-group" role="group" title="{{ _('rotate_page') }}">
+                                        <button type="button" class="btn btn-outline-secondary rotate-page-btn" data-page="{{ page.page_num }}" data-direction="-90" title="{{ _('rotate_counterclockwise') }}">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary rotate-page-btn" data-page="{{ page.page_num }}" data-direction="90" title="{{ _('rotate_clockwise') }}">
+                                            <i class="bi bi-arrow-clockwise"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary rotate-page-btn" data-page="{{ page.page_num }}" data-direction="180" title="{{ _('rotate_180') }}">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="page-container" style="position: relative; border: 1px solid #dee2e6;">
+                                    <img src="{{ page.url }}" 
+                                         class="pdf-page-image" 
+                                         data-page="{{ page.page_num }}"
+                                         style="max-width: 100%; height: auto; display: block;"
+                                         draggable="false">
+                                    <div class="areas-overlay" data-page="{{ page.page_num }}" 
+                                         style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;">
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧：已选区域列表 -->
+            <div class="col-lg-4">
+                <div class="card sticky-sidebar">
+                    <div class="card-header">
+                        <h6 class="mb-0">
+                            <i class="bi bi-list me-2"></i>{{ _('defined_areas') }}
+                            <span class="badge bg-primary ms-2" id="areas-count">0</span>
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="areas-list">
+                            <div class="text-muted text-center py-3">
+                                <i class="bi bi-cursor fa-2x mb-2"></i>
+                                <p>{{ _('drag_to_select') }}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <div class="alert alert-light border mb-3">
+                                <h6 class="mb-2"><i class="bi bi-pencil-square me-1"></i>{{ _('free_sign') }}</h6>
+                                <p class="small text-muted mb-2">{{ _('free_sign_sidebar_desc') }}</p>
+                                <button type="button" class="btn btn-info btn-sm w-100" id="free-sign-btn-sidebar">
+                                    <i class="bi bi-pencil-square me-1"></i>{{ _('start_free_sign') }}
+                                </button>
+                            </div>
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary w-100">
+                                <i class="bi bi-arrow-left me-2"></i>{{ _('return_to_dashboard') }}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 区域编辑模态框 -->
+<div class="modal fade" id="areaEditModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-pencil-square me-2"></i>{{ _('edit_area') }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="area-edit-form">
+                    <div class="mb-3">
+                        <label for="area-label" class="form-label">{{ _('area_label') }}</label>
+                        <input type="text" class="form-control" id="area-label" placeholder="{{ _('area_example') }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="area-type-select" class="form-label">{{ _('area_type') }}</label>
+                        <select class="form-select" id="area-type-select">
+                            <option value="signature">{{ _('signature_area') }}</option>
+                            <option value="date">{{ _('date_area') }}</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-1"></i>{{ _('cancel') }}
+                </button>
+                <button type="button" class="btn btn-danger" id="delete-area">
+                    <i class="bi bi-trash me-1"></i>{{ _('delete_area') }}
+                </button>
+                <button type="button" class="btn btn-primary" id="save-area-edit">
+                    <i class="bi bi-check-circle me-1"></i>{{ _('save') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* 固定顶部操作栏样式 */
+.fixed-top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(to right, #2c3e50, #34495e);
+    color: white;
+    padding: 15px 0;
+    z-index: 1000;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    border-bottom: 1px solid #34495e;
+}
+
+.fixed-top-bar .btn {
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.fixed-top-bar .btn-outline-primary {
+    color: #ecf0f1;
+    border-color: #ecf0f1;
+}
+
+.fixed-top-bar .btn-outline-primary:hover,
+.fixed-top-bar .btn-outline-primary:checked {
+    background-color: #3498db;
+    border-color: #3498db;
+    color: white;
+}
+
+.fixed-top-bar .btn-outline-success {
+    color: #ecf0f1;
+    border-color: #ecf0f1;
+}
+
+.fixed-top-bar .btn-outline-success:hover,
+.fixed-top-bar .btn-outline-success:checked {
+    background-color: #27ae60;
+    border-color: #27ae60;
+    color: white;
+}
+
+.fixed-top-bar .btn-warning {
+    background-color: #f39c12;
+    border-color: #f39c12;
+    color: white;
+}
+
+.fixed-top-bar .btn-success {
+    background-color: #27ae60;
+    border-color: #27ae60;
+    color: white;
+}
+
+/* 主内容区域样式 */
+.main-content-with-fixed-bar {
+    margin-top: 80px; /* 为固定顶部栏留出空间 */
+    min-height: calc(100vh - 80px);
+    padding: 20px 0;
+}
+
+/* 粘性侧边栏 */
+.sticky-sidebar {
+    position: sticky;
+    top: 100px; /* 固定顶部栏高度 + 一些间距 */
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+}
+
+/* 区域框样式 */
+.area-box {
+    position: absolute;
+    border: 2px solid;
+    background-color: rgba(0, 123, 255, 0.1);
+    cursor: pointer;
+    pointer-events: all;
+    transition: all 0.2s ease;
+}
+
+.area-box.signature {
+    border-color: #007bff;
+}
+
+.area-box.date {
+    border-color: #28a745;
+    background-color: rgba(40, 167, 69, 0.1);
+}
+
+.area-box:hover {
+    background-color: rgba(255, 193, 7, 0.2);
+    transform: scale(1.02);
+}
+
+.area-label {
+    position: absolute;
+    top: -20px;
+    left: 0;
+    background: #fff;
+    padding: 2px 6px;
+    font-size: 12px;
+    border: 1px solid;
+    border-radius: 3px;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.area-label.signature {
+    border-color: #007bff;
+    color: #007bff;
+}
+
+.area-label.date {
+    border-color: #28a745;
+    color: #28a745;
+}
+
+.pdf-page-image {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    cursor: crosshair;
+    transition: filter 0.2s ease;
+}
+
+.pdf-page-image:hover {
+    filter: brightness(1.05);
+}
+
+.selection-box {
+    position: absolute;
+    border: 2px dashed #007bff;
+    background-color: rgba(0, 123, 255, 0.1);
+    pointer-events: none;
+    z-index: 20;
+    animation: selectionPulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes selectionPulse {
+    from {
+        background-color: rgba(0, 123, 255, 0.1);
+        border-color: #007bff;
+    }
+    to {
+        background-color: rgba(0, 123, 255, 0.2);
+        border-color: #0056b3;
+    }
+}
+
+/* Bootstrap Icons 旋转动画 */
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.page-rotate-group .btn {
+    padding: 0.15rem 0.4rem;
+}
+
+.page-rotate-group .btn:disabled,
+.rotate-all-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 区域项目样式 */
+.area-item {
+    transition: all 0.2s ease;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+
+.area-item:hover {
+    background-color: #f8f9fa;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.area-item-actions {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.area-item:hover .area-item-actions {
+    opacity: 1;
+}
+
+/* 多页选择优化样式 */
+.pdf-page {
+    margin-bottom: 2rem;
+    page-break-inside: avoid;
+}
+
+.page-container {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.areas-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* 页面选择状态指示 */
+.pdf-page.selecting .pdf-page-image {
+    filter: brightness(1.1) contrast(1.1);
+}
+
+.pdf-page.selecting .page-header .badge {
+    background-color: #007bff !important;
+    animation: pageSelectPulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes pageSelectPulse {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(1.1);
+    }
+}
+
+/* 防止页面滚动干扰 */
+body.selecting {
+    overflow: hidden;
+    user-select: none;
+}
+
+/* 区域计数徽章 */
+#areas-count {
+    font-size: 0.8em;
+    padding: 0.25em 0.5em;
+}
+
+/* 响应式优化 */
+@media (max-width: 992px) {
+    .fixed-top-bar {
+        padding: 10px 0;
+    }
+    
+    .fixed-top-bar .d-flex {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .main-content-with-fixed-bar {
+        margin-top: 120px;
+    }
+    
+    .sticky-sidebar {
+        position: static;
+        max-height: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .pdf-page-image {
+        cursor: pointer;
+    }
+    
+    .selection-box {
+        border-width: 3px;
+    }
+    
+    .fixed-top-bar .btn-group {
+        flex-direction: column;
+        width: 100%;
+    }
+    
+    .fixed-top-bar .btn {
+        margin-bottom: 5px;
+    }
+}
+</style>
+
+<script>
+let areas = [];
+let isSelecting = false;
+let selectionStart = {};
+let currentAreaType = 'signature';
+
+function updateDebugInfo(message) {
+    const debugInfo = document.getElementById('debug-info');
+    if (debugInfo) {
+        debugInfo.textContent = message;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadExistingAreas();
+    initializeAreaSelection();
+    
+    // 区域类型切换
+    document.querySelectorAll('input[name="area-type"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            currentAreaType = this.value;
+        });
+    });
+    
+    // 清除所有区域
+    document.getElementById('clear-areas').addEventListener('click', function() {
+        if (confirm('{{ _("confirm") }}{{ _("clear_all_areas") }}？')) {
+            areas = [];
+            updateAreasDisplay();
+            updateAreasList();
+        }
+    });
+    
+    // 保存区域
+    document.getElementById('save-areas').addEventListener('click', function() {
+        if (areas.length === 0) {
+            alert('{{ _("no_areas_defined") }}');
+            return;
+        }
+        
+        saveAreas();
+    });
+    
+    // 模态框事件处理 - 移到这里确保DOM已加载
+    document.getElementById('save-area-edit').addEventListener('click', function() {
+        const areaId = document.getElementById('areaEditModal').dataset.editingAreaId;
+        if (!areaId) return;
+        
+        const area = areas.find(a => a.id == areaId); // 使用==而不是===，因为ID可能是字符串或数字
+        if (area) {
+            area.label = document.getElementById('area-label').value;
+            area.area_type = document.getElementById('area-type-select').value;
+            
+            updateAreasDisplay();
+            updateAreasList();
+            
+            // 关闭模态框
+            const modal = bootstrap.Modal.getInstance(document.getElementById('areaEditModal'));
+            modal.hide();
+            
+            // 清除编辑状态
+            document.getElementById('areaEditModal').dataset.editingAreaId = '';
+        }
+    });
+    
+    document.getElementById('delete-area').addEventListener('click', function() {
+        const areaId = document.getElementById('areaEditModal').dataset.editingAreaId;
+        if (!areaId) return;
+        
+        if (confirm('{{ _("confirm") }}{{ _("delete_area") }}？')) {
+            deleteArea(areaId);
+            
+            // 关闭模态框
+            const modal = bootstrap.Modal.getInstance(document.getElementById('areaEditModal'));
+            modal.hide();
+            
+            // 清除编辑状态
+            document.getElementById('areaEditModal').dataset.editingAreaId = '';
+        }
+    });
+    
+    // 模态框关闭时清除编辑状态
+    document.getElementById('areaEditModal').addEventListener('hidden.bs.modal', function() {
+        document.getElementById('areaEditModal').dataset.editingAreaId = '';
+        console.log('Modal closed, cleared editing state');
+    });
+
+    document.getElementById('free-sign-btn').addEventListener('click', setupFreeSign);
+    document.getElementById('free-sign-btn-sidebar').addEventListener('click', setupFreeSign);
+
+    document.querySelectorAll('.rotate-page-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            rotatePage(parseInt(this.dataset.page), parseInt(this.dataset.direction), false);
+        });
+    });
+
+    document.querySelectorAll('.rotate-all-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            rotatePage(null, parseInt(this.dataset.direction), true);
+        });
+    });
+});
+
+function loadExistingAreas() {
+    // 加载现有的区域数据
+    fetch(`/get_areas/{{ session.id }}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                areas = data.areas;
+                updateAreasDisplay();
+                updateAreasList();
+            }
+        })
+        .catch(error => {
+            console.error('Error loading areas:', error);
+        });
+}
+
+function initializeAreaSelection() {
+    const pdfImages = document.querySelectorAll('.pdf-page-image');
+    
+    pdfImages.forEach(img => {
+        const pageNum = parseInt(img.dataset.page);
+        const overlay = document.querySelector(`.areas-overlay[data-page="${pageNum}"]`);
+        
+        // 为每个图片单独绑定事件监听器
+        let isSelectingOnThisPage = false;
+        let selectionStartOnThisPage = {};
+        
+        img.addEventListener('mousedown', function(e) {
+            if (e.button !== 0) return; // 只响应左键
+            
+            e.preventDefault();
+            e.stopPropagation();
+            
+            isSelectingOnThisPage = true;
+            isSelecting = true;
+            
+            // 添加选择状态样式
+            document.body.classList.add('selecting');
+            img.closest('.pdf-page').classList.add('selecting');
+            
+            // 更新调试信息
+            updateDebugInfo(`Selecting area on page ${pageNum + 1}...`);
+            
+            // 使用更准确的坐标计算方式
+            const rect = img.getBoundingClientRect();
+            
+            // 计算相对于图片的坐标（像素）
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // 确保坐标在图片范围内
+            const clampedX = Math.max(0, Math.min(x, rect.width));
+            const clampedY = Math.max(0, Math.min(y, rect.height));
+            
+            selectionStartOnThisPage = {
+                x: clampedX,
+                y: clampedY,
+                pageNum: pageNum,
+                imgRect: rect
+            };
+            
+            selectionStart = selectionStartOnThisPage;
+            
+            console.log('Selection start on page', pageNum, ':', selectionStartOnThisPage);
+            
+            // 创建选择框
+            const selectionBox = document.createElement('div');
+            selectionBox.className = 'selection-box';
+            selectionBox.style.left = clampedX + 'px';
+            selectionBox.style.top = clampedY + 'px';
+            selectionBox.style.width = '0px';
+            selectionBox.style.height = '0px';
+            overlay.appendChild(selectionBox);
+        });
+        
+        // 为每个图片单独绑定mousemove事件
+        img.addEventListener('mousemove', function(e) {
+            if (!isSelectingOnThisPage) return;
+            
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const rect = img.getBoundingClientRect();
+            
+            // 计算当前鼠标相对于图片的坐标
+            const currentX = e.clientX - rect.left;
+            const currentY = e.clientY - rect.top;
+            
+            // 确保坐标在图片范围内
+            const clampedCurrentX = Math.max(0, Math.min(currentX, rect.width));
+            const clampedCurrentY = Math.max(0, Math.min(currentY, rect.height));
+            
+            const selectionBox = overlay.querySelector('.selection-box');
+            if (selectionBox) {
+                const width = Math.abs(clampedCurrentX - selectionStartOnThisPage.x);
+                const height = Math.abs(clampedCurrentY - selectionStartOnThisPage.y);
+                const left = Math.min(clampedCurrentX, selectionStartOnThisPage.x);
+                const top = Math.min(clampedCurrentY, selectionStartOnThisPage.y);
+                
+                selectionBox.style.left = left + 'px';
+                selectionBox.style.top = top + 'px';
+                selectionBox.style.width = width + 'px';
+                selectionBox.style.height = height + 'px';
+            }
+        });
+        
+        // 为每个图片单独绑定mouseup事件
+        img.addEventListener('mouseup', function(e) {
+            if (!isSelectingOnThisPage) return;
+            
+            e.preventDefault();
+            e.stopPropagation();
+            
+            isSelectingOnThisPage = false;
+            isSelecting = false;
+            
+            // 移除选择状态样式
+            document.body.classList.remove('selecting');
+            img.closest('.pdf-page').classList.remove('selecting');
+            
+            const selectionBox = overlay.querySelector('.selection-box');
+            if (selectionBox) {
+                const boxWidth = parseFloat(selectionBox.style.width);
+                const boxHeight = parseFloat(selectionBox.style.height);
+                
+                // 检查选择区域大小
+                if (boxWidth > 10 && boxHeight > 10) {
+                    // 获取图片的实际显示尺寸和原始尺寸
+                    const imgDisplayWidth = img.offsetWidth;
+                    const imgDisplayHeight = img.offsetHeight;
+                    const imgNaturalWidth = img.naturalWidth;
+                    const imgNaturalHeight = img.naturalHeight;
+                    
+                    // 计算显示比例
+                    const displayScale = imgDisplayWidth / imgNaturalWidth;
+                    
+                    // 计算相对于图片的位置（百分比）
+                    const relativeLeft = (parseFloat(selectionBox.style.left) / imgDisplayWidth) * 100;
+                    const relativeTop = (parseFloat(selectionBox.style.top) / imgDisplayHeight) * 100;
+                    const relativeWidth = (boxWidth / imgDisplayWidth) * 100;
+                    const relativeHeight = (boxHeight / imgDisplayHeight) * 100;
+                    
+                    console.log('Area created on page', pageNum, ':', {
+                        left: relativeLeft,
+                        top: relativeTop,
+                        width: relativeWidth,
+                        height: relativeHeight,
+                        imgDisplaySize: { width: imgDisplayWidth, height: imgDisplayHeight },
+                        imgNaturalSize: { width: imgNaturalWidth, height: imgNaturalHeight },
+                        displayScale: displayScale
+                    });
+                    
+                    // 创建新区域
+                    const newArea = {
+                        id: Date.now() + Math.random(), // 确保ID唯一
+                        page_num: pageNum,
+                        area_type: currentAreaType,
+                        x: relativeLeft,
+                        y: relativeTop,
+                        width: relativeWidth,
+                        height: relativeHeight,
+                        label: `${currentAreaType === 'signature' ? 'Signature' : 'Date'} ${areas.length + 1}`
+                    };
+                    
+                    areas.push(newArea);
+                    updateAreasDisplay();
+                    updateAreasList();
+                    
+                    // 更新调试信息
+                    updateDebugInfo(`Created ${currentAreaType === 'signature' ? 'signature' : 'date'} area on page ${pageNum + 1}`);
+                }
+                
+                // 移除选择框
+                selectionBox.remove();
+            }
+            
+            // 如果没有创建区域，也更新调试信息
+            if (!selectionBox || parseFloat(selectionBox.style.width) <= 10 || parseFloat(selectionBox.style.height) <= 10) {
+                updateDebugInfo('Selection area too small, please try again');
+            }
+        });
+        
+        // 为每个图片添加mouseleave事件，防止选择框卡住
+        img.addEventListener('mouseleave', function(e) {
+            if (isSelectingOnThisPage) {
+                isSelectingOnThisPage = false;
+                isSelecting = false;
+                
+                // 移除选择状态样式
+                document.body.classList.remove('selecting');
+                img.closest('.pdf-page').classList.remove('selecting');
+                
+                const selectionBox = overlay.querySelector('.selection-box');
+                if (selectionBox) {
+                    selectionBox.remove();
+                }
+            }
+        });
+    });
+    
+    // 全局鼠标事件处理，用于清理状态
+    document.addEventListener('mouseup', function(e) {
+        if (isSelecting) {
+            isSelecting = false;
+            // 移除选择状态样式
+            document.body.classList.remove('selecting');
+            document.querySelectorAll('.pdf-page').forEach(page => page.classList.remove('selecting'));
+            // 清理所有选择框
+            document.querySelectorAll('.selection-box').forEach(box => box.remove());
+            
+            // 更新调试信息
+            updateDebugInfo('Selection cancelled - Click any page to start selecting areas');
+        }
+    });
+    
+    // 防止页面滚动干扰选择
+    document.addEventListener('mousemove', function(e) {
+        if (isSelecting) {
+            e.preventDefault();
+        }
+    }, { passive: false });
+}
+
+function updateAreasDisplay() {
+    // 清除所有现有的区域框
+    document.querySelectorAll('.area-box').forEach(box => box.remove());
+    
+    // 添加区域框
+    areas.forEach(area => {
+        const overlay = document.querySelector(`.areas-overlay[data-page="${area.page_num}"]`);
+        if (overlay) {
+            const areaBox = document.createElement('div');
+            areaBox.className = `area-box ${area.area_type}`;
+            areaBox.style.left = area.x + '%';
+            areaBox.style.top = area.y + '%';
+            areaBox.style.width = area.width + '%';
+            areaBox.style.height = area.height + '%';
+            areaBox.dataset.areaId = area.id;
+            
+            // 添加标签
+            const label = document.createElement('div');
+            label.className = `area-label ${area.area_type}`;
+            label.textContent = area.label || `${area.area_type === 'signature' ? 'Signature' : 'Date'} ${area.id}`;
+            areaBox.appendChild(label);
+            
+            // 添加点击事件
+            areaBox.addEventListener('click', function(e) {
+                e.stopPropagation();
+                editArea(area.id);
+            });
+            
+            // 添加右键删除事件
+            areaBox.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                if (confirm('{{ _("confirm") }}{{ _("delete_area") }}？')) {
+                    deleteArea(area.id);
+                }
+            });
+            
+            overlay.appendChild(areaBox);
+        }
+    });
+    
+    // 更新保存按钮状态
+    document.getElementById('save-areas').disabled = areas.length === 0;
+}
+
+function updateAreasList() {
+    const areasList = document.getElementById('areas-list');
+    const areasCount = document.getElementById('areas-count');
+    
+    console.log('Updating areas list. Current areas:', areas);
+    
+    // 更新区域计数
+    if (areasCount) {
+        areasCount.textContent = areas.length;
+    }
+    
+    if (areas.length === 0) {
+        areasList.innerHTML = `
+            <div class="text-muted text-center py-3">
+                <i class="bi bi-cursor fa-2x mb-2"></i>
+                <p>{{ _('drag_to_select') }}</p>
+            </div>
+        `;
+    } else {
+        const areasHTML = areas.map((area, index) => {
+            console.log(`Creating HTML for area ${index}:`, area);
+            return `
+            <div class="area-item mb-2 p-2 border rounded" data-area-id="${area.id}">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="badge bg-${area.area_type === 'signature' ? 'primary' : 'success'} me-2">
+                                <i class="bi bi-${area.area_type === 'signature' ? 'pen' : 'calendar'} me-1"></i>
+                                ${area.area_type === 'signature' ? '{{ _("signature") }}' : '{{ _("date") }}'}
+                            </span>
+                            <small class="text-muted">{{ _('page_num').replace('{}', '') }}${area.page_num + 1}</small>
+                        </div>
+                        <div class="text-dark small">${area.label || '{{ _("unnamed_area") }}'}</div>
+                    </div>
+                    <div class="area-item-actions">
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editArea('${area.id}')" title="{{ _('edit') }}">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="if(confirm('{{ _('confirm') }}{{ _('delete_area') }}？')) deleteArea('${area.id}')" title="{{ _('delete') }}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        }).join('');
+        
+        areasList.innerHTML = areasHTML;
+    }
+}
+
+function editArea(areaId) {
+    console.log('Editing area with ID:', areaId, 'Type:', typeof areaId);
+    const area = areas.find(a => a.id == areaId); // 使用==而不是===，因为ID可能是字符串或数字
+    if (!area) {
+        console.error('Area not found:', areaId);
+        return;
+    }
+    
+    console.log('Found area:', area);
+    
+    // 填充表单
+    document.getElementById('area-label').value = area.label || '';
+    document.getElementById('area-type-select').value = area.area_type;
+    
+    // 设置当前编辑的区域ID
+    document.getElementById('areaEditModal').dataset.editingAreaId = areaId;
+    
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('areaEditModal'));
+    modal.show();
+}
+
+function deleteArea(areaId) {
+    console.log('Deleting area with ID:', areaId, 'Type:', typeof areaId);
+    
+    const originalLength = areas.length;
+    areas = areas.filter(area => area.id != areaId); // 使用!=而不是!==
+    const newLength = areas.length;
+    
+    console.log('Areas before deletion:', originalLength, 'After deletion:', newLength);
+    
+    if (newLength < originalLength) {
+        updateAreasDisplay();
+        updateAreasList();
+        console.log('Area deleted successfully');
+        updateDebugInfo('Area deleted successfully');
+    } else {
+        console.error('Area not found for deletion:', areaId);
+        updateDebugInfo('Delete failed: Area not found');
+    }
+}
+
+function saveAreas() {
+    const saveButton = document.getElementById('save-areas');
+    const originalText = saveButton.innerHTML;
+    
+    saveButton.disabled = true;
+    saveButton.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("save") }}...';
+    
+    fetch(`/save_areas/{{ session.id }}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ areas: areas })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('{{ _("areas_saved") }}');
+            window.location.href = `/select_signature_type/{{ session.id }}`;
+        } else {
+            alert('{{ _("save_failed") }}: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ _("save_failed") }}');
+    })
+    .finally(() => {
+        saveButton.disabled = false;
+        saveButton.innerHTML = originalText;
+    });
+}
+
+function rotatePage(pageNum, direction, rotateAll) {
+    const affectedAreas = rotateAll
+        ? areas.length
+        : areas.filter(a => a.page_num === pageNum).length;
+
+    if (affectedAreas > 0) {
+        const hint = rotateAll
+            ? '{{ _("rotate_clear_all_areas_hint") }}'
+            : '{{ _("rotate_clear_areas_hint") }}';
+        if (!confirm(hint)) {
+            return;
+        }
+    }
+
+    const rotateButtons = document.querySelectorAll('.rotate-page-btn, .rotate-all-btn');
+    rotateButtons.forEach(btn => btn.disabled = true);
+    updateDebugInfo('{{ _("rotating") }}...');
+
+    const payload = { direction: direction };
+    if (rotateAll) {
+        payload.rotate_all = true;
+    } else {
+        payload.page_num = pageNum;
+    }
+
+    fetch(`/rotate_pdf/{{ session.id }}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            data.pages.forEach(pageInfo => {
+                const img = document.querySelector(`.pdf-page-image[data-page="${pageInfo.page_num}"]`);
+                if (img) {
+                    img.src = pageInfo.url;
+                }
+            });
+
+            if (rotateAll) {
+                areas = [];
+            } else {
+                areas = areas.filter(a => a.page_num !== pageNum);
+            }
+            updateAreasDisplay();
+            updateAreasList();
+            updateDebugInfo('{{ _("rotate_success") }}');
+        } else {
+            alert('{{ _("rotate_failed") }}: ' + (data.message || ''));
+            updateDebugInfo('{{ _("rotate_failed") }}');
+        }
+    })
+    .catch(error => {
+        console.error('Rotate error:', error);
+        alert('{{ _("rotate_failed") }}');
+        updateDebugInfo('{{ _("rotate_failed") }}');
+    })
+    .finally(() => {
+        rotateButtons.forEach(btn => btn.disabled = false);
+    });
+}
+
+function setupFreeSign(e) {
+    if (!confirm({{ _('free_sign_confirm')|tojson }})) {
+        return;
+    }
+
+    const btn = e.currentTarget;
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("processing") }}...';
+
+    fetch(`/setup_free_sign/{{ session.id }}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            window.location.href = data.redirect_url;
+        } else {
+            alert('{{ _("save_failed") }}: ' + data.message);
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ _("save_failed") }}');
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+    });
+}
+
+function testModal() {
+    const modal = new bootstrap.Modal(document.getElementById('areaEditModal'));
+    modal.show();
+    console.log('Test modal opened.');
+}
+
+function showAreasDebug() {
+    console.log('Current areas:', areas);
+    alert('Current defined areas count: ' + areas.length + '\n\n' + JSON.stringify(areas, null, 2));
+}
+</script>
+{% endblock %}

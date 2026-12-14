@@ -1,0 +1,640 @@
+{% extends "base.html" %}
+
+{% block title %}Help Center - TPC Docs-Sign System{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='vendor/font-awesome/6.0.0/css/all.min.css') }}" rel="stylesheet">
+<style>
+        .help-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .help-header {
+            background: var(--primary-color);
+            color: white;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            border-radius: 0;
+            position: relative;
+        }
+        
+        .help-header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .help-header .lead {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 0;
+        }
+        
+        .help-lang-switcher {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+        
+        .help-lang-switcher .btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 6px 12px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+        
+        .help-lang-switcher .btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        
+        .help-sidebar {
+            position: sticky;
+            top: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            height: fit-content;
+        }
+        
+        .help-content {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        
+        .help-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .help-nav li {
+            margin-bottom: 8px;
+        }
+        
+        .help-nav a {
+            display: block;
+            padding: 10px 15px;
+            color: #495057;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .help-nav a:hover,
+        .help-nav a.active {
+            background-color: #f0f2f5;
+            color: #34495e;
+            font-weight: 500;
+        }
+        
+        .help-section {
+            margin-bottom: 40px;
+            padding-bottom: 30px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .help-section:last-child {
+            border-bottom: none;
+        }
+        
+        .help-section h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f2f5;
+        }
+        
+        .help-section h3 {
+            color: #495057;
+            margin-top: 25px;
+            margin-bottom: 15px;
+        }
+        
+        .help-section h4 {
+            color: #6c757d;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        
+        .step-box {
+            background: #f8f9fa;
+            border-left: 4px solid #34495e;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .tip-box {
+            background: #e8f5e8;
+            border-left: 4px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .warning-box {
+            background: #f8d7da;
+            border-left: 4px solid #dc3545;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .feature-comparison {
+            overflow-x: auto;
+        }
+        
+        .feature-comparison table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        
+        .feature-comparison th,
+        .feature-comparison td {
+            border: 1px solid #dee2e6;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        .feature-comparison th {
+            background-color: #f0f2f5;
+            color: #34495e;
+            font-weight: 600;
+        }
+        
+        .mobile-guide {
+            background: #e7f0f7;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .icon-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .icon-list li {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .icon-list i {
+            margin-right: 10px;
+            width: 20px;
+            color: #34495e;
+        }
+        
+        @media (max-width: 768px) {
+            .help-sidebar {
+                position: static;
+                margin-bottom: 20px;
+            }
+            
+            .help-nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .help-nav li {
+                margin-bottom: 0;
+            }
+            
+            .help-nav a {
+                padding: 8px 12px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="help-container">
+        <div class="help-header text-center">
+            <div class="help-lang-switcher">
+                <a href="/help" class="btn btn-sm">
+                    <i class="fas fa-globe me-1"></i>中文
+                </a>
+            </div>
+            <h1><i class="fas fa-question-circle me-3"></i>TPC Docs-Sign Help Center</h1>
+            <p class="lead">Complete Electronic Signature Process Guide</p>
+        </div>
+        
+        <div class="row">
+            <div class="col-lg-3">
+                <div class="help-sidebar">
+                    <h5><i class="fas fa-list me-2"></i>Help Contents</h5>
+                    <ul class="help-nav">
+                        <li><a href="#overview">System Overview</a></li>
+                        <li><a href="#upload">File Upload</a></li>
+                        <li><a href="#define-areas">Define Signature Areas</a></li>
+                        <li><a href="#signature-types">Signature Types</a></li>
+                        <li><a href="#signer-setup">Signer Setup</a></li>
+                        <li><a href="#email-process">Email Process</a></li>
+                        <li><a href="#mobile-signing">Mobile Signing</a></li>
+                        <li><a href="#troubleshooting">FAQ</a></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="col-lg-9">
+                <div class="help-content">
+                    <!-- System Overview -->
+                    <section id="overview" class="help-section">
+                        <h2><i class="fas fa-info-circle me-2"></i>System Overview</h2>
+                        <p>TPC Docs-Sign is a professional electronic signature system that supports multiple signature methods, including single signature, multi-party collaborative signature, sequential signature, and distribution signature. The system provides complete signature process management from document upload to signature completion.</p>
+                        
+                        <div class="step-box">
+                            <h4><i class="fas fa-route me-2"></i>Basic Process</h4>
+                            <ol>
+                                <li>Upload PDF document</li>
+                                <li>Define signature areas and name them</li>
+                                <li>Select signature type</li>
+                                <li>Set signer information</li>
+                                <li>Send signature invitation emails</li>
+                                <li>Signers complete signatures</li>
+                                <li>Download signed documents</li>
+                            </ol>
+                        </div>
+                    </section>
+                    
+                    <!-- File Upload -->
+                    <section id="upload" class="help-section">
+                        <h2><i class="fas fa-upload me-2"></i>File Upload</h2>
+                        
+                        <h3>Supported File Formats</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-file-pdf"></i>PDF documents only</li>
+                        </ul>
+                        
+                        <div class="tip-box">
+                            <h4><i class="fas fa-lightbulb me-2"></i>Upload Requirements</h4>
+                            <ul>
+                                <li>Only PDF documents are accepted for security and signature quality</li>
+                                <li>Ensure document clarity is sufficient for defining signature areas</li>
+                                <li>File size should not exceed 10MB</li>
+                                <li>Avoid using encrypted or password-protected PDF files</li>
+                            </ul>
+                        </div>
+                        
+                        <h3>Upload Steps</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li>Click the "Upload Document" button</li>
+                                <li>Select the file to be signed</li>
+                                <li>Wait for file upload to complete</li>
+                                <li>Confirm document preview is correct</li>
+                                <li>Click "Next" to proceed to area definition</li>
+                            </ol>
+                        </div>
+                    </section>
+                    
+                    <!-- Define Signature Areas -->
+                    <section id="define-areas" class="help-section">
+                        <h2><i class="fas fa-draw-polygon me-2"></i>Define Signature Areas</h2>
+                        
+                        <h3>Area Definition Operations</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>Select Page:</strong> Use page navigation to select the page where areas will be defined</li>
+                                <li><strong>Define Area:</strong> Drag the mouse on the document to define signature areas</li>
+                                <li><strong>Name Area:</strong> Enter meaningful names for each area</li>
+                                <li><strong>Adjust Position:</strong> Drag to adjust area position and size</li>
+                                <li><strong>Delete Area:</strong> Click the delete button in the top-right corner of the area</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>Area Management</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-edit"></i>Double-click area name to edit</li>
+                            <li><i class="fas fa-arrows-alt"></i>Drag area edges to resize</li>
+                            <li><i class="fas fa-hand-paper"></i>Drag area center to move position</li>
+                            <li><i class="fas fa-trash"></i>Click delete button to remove area</li>
+                        </ul>
+                        
+                        <div class="tip-box">
+                            <h4><i class="fas fa-lightbulb me-2"></i>Area Definition Tips</h4>
+                            <ul>
+                                <li>Define independent signature areas for each signer</li>
+                                <li>Use clear and meaningful area names, such as "Party A Signature", "Party B Signature"</li>
+                                <li>Ensure area size is sufficient to accommodate handwritten signatures</li>
+                                <li>Avoid overlapping areas</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- Signature Types -->
+                    <section id="signature-types" class="help-section">
+                        <h2><i class="fas fa-signature me-2"></i>Signature Types</h2>
+                        
+                        <p>The system supports four different signature types, each suitable for different business scenarios:</p>
+                        
+                        <div class="feature-comparison">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Signature Type</th>
+                                        <th>Use Case</th>
+                                        <th>Features</th>
+                                        <th>Signature Order</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Single Signature</strong></td>
+                                        <td>Personal documents, simple contracts</td>
+                                        <td>Only one person needs to sign</td>
+                                        <td>No order requirement</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Multi-party Collaborative</strong></td>
+                                        <td>Multi-party contracts, cooperation agreements</td>
+                                        <td>Multiple people sign simultaneously, no order restriction</td>
+                                        <td>Can be done simultaneously</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Sequential Signature</strong></td>
+                                        <td>Approval processes, hierarchical signatures</td>
+                                        <td>Sign in the set order sequentially</td>
+                                        <td>Must follow order</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Distribution Signature</strong></td>
+                                        <td>Batch signatures, notification documents</td>
+                                        <td>Send to multiple people, each signs independently</td>
+                                        <td>Independent process</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <h3>Detailed Description of Each Type</h3>
+                        
+                        <h4>1. Single Signature</h4>
+                        <div class="step-box">
+                            <p><strong>Use Case:</strong> Personal statements, simple confirmations, unilateral contracts</p>
+                            <p><strong>Features:</strong> Simple process, only one signer needs to complete the signature</p>
+                            <p><strong>Setup:</strong> Only need to set one signer's name and email</p>
+                        </div>
+                        
+                        <h4>2. Multi-party Collaborative Signature</h4>
+                        <div class="step-box">
+                            <p><strong>Use Case:</strong> Multi-party contracts, cooperation agreements, joint statements</p>
+                            <p><strong>Features:</strong> All signers can sign simultaneously with no order restrictions</p>
+                            <p><strong>Setup:</strong> Set multiple signers, assign corresponding signature areas to each signer</p>
+                        </div>
+                        
+                        <h4>3. Sequential Signature</h4>
+                        <div class="step-box">
+                            <p><strong>Use Case:</strong> Approval processes, hierarchical signatures, documents requiring sequential confirmation</p>
+                            <p><strong>Features:</strong> Must sign in the set order sequentially. The next person can only receive the email after the previous person completes their signature</p>
+                            <p><strong>Setup:</strong> Set multiple signers and specify signature order, assign signature areas to each signer</p>
+                        </div>
+                        
+                        <h4>4. Distribution Signature</h4>
+                        <div class="step-box">
+                            <p><strong>Use Case:</strong> Notification documents, batch confirmations, independent signature requirements</p>
+                            <p><strong>Features:</strong> Send the same document to multiple signers, each completes their signature independently</p>
+                            <p><strong>Setup:</strong> Set multiple signers, each signer will receive a complete copy of the document</p>
+                        </div>
+                    </section>
+                    
+                    <!-- Signer Setup -->
+                    <section id="signer-setup" class="help-section">
+                        <h2><i class="fas fa-users me-2"></i>Signer Setup</h2>
+                        
+                        <h3>Signer Information Setup</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>Name:</strong> Enter the signer's real name</li>
+                                <li><strong>Email:</strong> Enter a valid email address (for receiving signature invitations)</li>
+                                <li><strong>Signature Areas:</strong> Assign corresponding signature areas to each signer</li>
+                                <li><strong>Signature Order:</strong> (Sequential signature only) Set signature order</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>Area Assignment (Multi-signer)</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-check-square"></i>Use checkboxes to select signature areas for signers</li>
+                            <li><i class="fas fa-exclamation-triangle"></i>Ensure all areas are assigned to signers</li>
+                            <li><i class="fas fa-ban"></i>Avoid assigning the same area to multiple signers</li>
+                            <li><i class="fas fa-list"></i>View area assignment status in real-time</li>
+                        </ul>
+                        
+                        <div class="warning-box">
+                            <h4><i class="fas fa-exclamation-triangle me-2"></i>Important Notes</h4>
+                            <ul>
+                                <li>Ensure email addresses are correct, signature invitations will be sent to these emails</li>
+                                <li>Each signer must be assigned at least one signature area</li>
+                                <li>In sequential signatures, the signature order cannot be changed</li>
+                                <li>Avoid clicking the submit button repeatedly to prevent creating duplicate records</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- Email Process -->
+                    <section id="email-process" class="help-section">
+                        <h2><i class="fas fa-envelope me-2"></i>Email Process</h2>
+                        
+                        <h3>Email Sending</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li>After completing signer setup, the system automatically sends signature invitation emails</li>
+                                <li>Each signer will receive an email containing a signature link</li>
+                                <li>Emails include document information and signature instructions</li>
+                                <li>Signature links are unique and can only be used once</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>Email Content</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-file-alt"></i>Document name and basic information</li>
+                            <li><i class="fas fa-link"></i>Unique signature link</li>
+                            <li><i class="fas fa-user"></i>Signer name and role</li>
+                            <li><i class="fas fa-clock"></i>Signature deadline (if set)</li>
+                        </ul>
+                        
+                        <div class="tip-box">
+                            <h4><i class="fas fa-lightbulb me-2"></i>Email Security</h4>
+                            <ul>
+                                <li>Each signature link is unique to prevent reuse</li>
+                                <li>Links contain security tokens to ensure signer identity verification</li>
+                                <li>Links become invalid after signature completion</li>
+                                <li>Recommend signers open links in a secure environment</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- Mobile Signing -->
+                    <section id="mobile-signing" class="help-section">
+                        <h2><i class="fas fa-mobile-alt me-2"></i>Mobile Signing</h2>
+                        
+                        <div class="mobile-guide">
+                            <h3><i class="fas fa-mobile-alt me-2"></i>Recommended: Use Mobile Device</h3>
+                            <p>For the best signature experience, we strongly recommend opening the email link on a mobile device to perform signature operations.</p>
+                        </div>
+                        
+                        <h3>Mobile Signing Steps</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>Open Email:</strong> Open the received signature invitation email on your phone</li>
+                                <li><strong>Click Link:</strong> Click the signature link in the email</li>
+                                <li><strong>Review Document:</strong> Confirm document content and signature areas</li>
+                                <li><strong>Start Signing:</strong> Click signature area to begin handwritten signature</li>
+                                <li><strong>Complete Signature:</strong> Confirm signature is satisfactory and submit</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>Handwritten Signature Operations</h3>
+                        <h4>Starting Signature</h4>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-hand-paper"></i>Click signature area to enter signature mode</li>
+                            <li><i class="fas fa-pen"></i>Use finger or stylus to write on screen</li>
+                            <li><i class="fas fa-undo"></i>Can undo the last operation</li>
+                            <li><i class="fas fa-redo"></i>Can redo undone operations</li>
+                            <li><i class="fas fa-eraser"></i>Can clear entire signature and start over</li>
+                        </ul>
+                        
+                        <h4>Signature Tips</h4>
+                        <div class="tip-box">
+                            <ul>
+                                <li>Keep finger or stylus steady to avoid shaking</li>
+                                <li>Signature size should be moderate, don't exceed signature area</li>
+                                <li>Can adjust multiple times until satisfied</li>
+                                <li>Ensure signature is clear and legible</li>
+                            </ul>
+                        </div>
+                        
+                        <h3>Submit Signature</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>Confirm Signature:</strong> Check if signature is satisfactory</li>
+                                <li><strong>Click Submit:</strong> Click "Confirm Signature" button</li>
+                                <li><strong>Wait for Processing:</strong> System processes signature data</li>
+                                <li><strong>Completion Notice:</strong> Display signature completion page</li>
+                                <li><strong>Close Window:</strong> Can close browser window</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="warning-box">
+                            <h4><i class="fas fa-exclamation-triangle me-2"></i>Important Reminders</h4>
+                            <ul>
+                                <li>Signature cannot be modified after submission, please confirm carefully</li>
+                                <li>Avoid clicking submit button repeatedly</li>
+                                <li>Ensure stable network connection</li>
+                                <li>Do not repeatedly access the link after signature completion</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- FAQ -->
+                    <section id="troubleshooting" class="help-section">
+                        <h2><i class="fas fa-question-circle me-2"></i>Frequently Asked Questions</h2>
+                        
+                        <h3>File Upload Issues</h3>
+                        <div class="step-box">
+                            <h4>Q: What file formats are supported?</h4>
+                            <p>A: Only PDF documents are supported for security and signature quality reasons.</p>
+                            
+                            <h4>Q: What to do if file upload fails?</h4>
+                            <p>A: Please check if file size exceeds 10MB, if file is corrupted, or if network connection is stable.</p>
+                        </div>
+                        
+                        <h3>Signature Area Issues</h3>
+                        <div class="step-box">
+                            <h4>Q: How to adjust signature area position?</h4>
+                            <p>A: You can drag the area center to move position, or drag area edges to resize.</p>
+                            
+                            <h4>Q: Can I delete signature areas?</h4>
+                            <p>A: Yes, click the delete button in the top-right corner of the area to remove it.</p>
+                        </div>
+                        
+                        <h3>Signer Setup Issues</h3>
+                        <div class="step-box">
+                            <h4>Q: What to do if email address is wrong?</h4>
+                            <p>A: If emails haven't been sent yet, you can go back to modify the email address. If already sent, you need to recreate the signature session.</p>
+                            
+                            <h4>Q: Can I modify signature order?</h4>
+                            <p>A: In sequential signatures, the signature order cannot be changed once set. To modify, you need to recreate the signature session.</p>
+                        </div>
+                        
+                        <h3>Signature Operation Issues</h3>
+                        <div class="step-box">
+                            <h4>Q: What to do if signature link won't open?</h4>
+                            <p>A: Please check network connection, try refreshing the page, or contact the document initiator to resend the email.</p>
+                            
+                            <h4>Q: What to do if signature submission fails?</h4>
+                            <p>A: Please check network connection, ensure signature areas are filled, and avoid duplicate submissions.</p>
+                        </div>
+                        
+                        <h3>Technical Issues</h3>
+                        <div class="step-box">
+                            <h4>Q: What browsers are recommended?</h4>
+                            <p>A: We recommend using modern browsers like Chrome, Safari, Edge, and ensure JavaScript is enabled.</p>
+                            
+                            <h4>Q: How is the mobile signature experience?</h4>
+                            <p>A: Mobile devices provide the best handwritten signature experience with touch support. We recommend using mobile devices for signing.</p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+        // Smooth scroll to anchor points
+        document.querySelectorAll('.help-nav a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href').substring(1);
+                const targetElement = document.getElementById(targetId);
+                
+                if (targetElement) {
+                    targetElement.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                    
+                    // Update active state
+                    document.querySelectorAll('.help-nav a').forEach(a => a.classList.remove('active'));
+                    this.classList.add('active');
+                }
+            });
+        });
+        
+        // Listen for scroll, update active state
+        window.addEventListener('scroll', function() {
+            const sections = document.querySelectorAll('.help-section');
+            const navLinks = document.querySelectorAll('.help-nav a');
+            
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if (window.pageYOffset >= sectionTop - 200) {
+                    current = section.getAttribute('id');
+                }
+            });
+            
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === '#' + current) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    </script>
+{% endblock %}

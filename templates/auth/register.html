@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('register_title') }} - Docs-Sign System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .register-container {
+        min-height: calc(100vh - 100px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--light-bg);
+        padding: 10px;
+    }
+    
+    .register-card {
+        background: #ffffff;
+        border: 1px solid var(--border-color);
+        max-width: 500px;
+        width: 100%;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        border-radius: 8px;
+    }
+    
+    .register-header {
+        background: var(--primary-color);
+        color: #ffffff;
+        padding: 12px;
+        text-align: center;
+        border-bottom: 1px solid var(--border-color);
+        border-radius: 8px 8px 0 0;
+    }
+    
+    .register-logo {
+        max-width: 40px;
+        max-height: 40px;
+        width: auto;
+        height: auto;
+        margin: 0 auto 6px;
+        display: block;
+        background: #ffffff;
+        padding: 4px;
+        object-fit: contain;
+        border-radius: 4px;
+    }
+    
+    .system-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-bottom: 1px;
+        letter-spacing: -0.5px;
+    }
+    
+    .system-subtitle {
+        font-size: 0.75rem;
+        opacity: 0.9;
+        font-weight: 500;
+    }
+    
+    .register-body {
+        padding: 15px;
+    }
+    
+    .form-control, .form-select {
+        border: 1px solid var(--border-color);
+        padding: 8px 12px;
+        font-size: 14px;
+        transition: border-color 0.2s ease;
+        border-radius: 4px;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(52, 73, 94, 0.1);
+    }
+    
+    .btn-register {
+        background: var(--primary-color);
+        border: 1px solid var(--primary-color);
+        color: #ffffff;
+        font-weight: 600;
+        padding: 8px;
+        transition: background-color 0.2s ease;
+        border-radius: 4px;
+    }
+    
+    .btn-register:hover {
+        background: #2c3e50;
+        border-color: #2c3e50;
+        color: #ffffff;
+    }
+    
+    .login-link {
+        text-align: center;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-color);
+    }
+    
+    .login-link a {
+        color: var(--primary-color);
+        text-decoration: none;
+        font-weight: 600;
+    }
+    
+    .login-link a:hover {
+        color: #2c3e50;
+        text-decoration: underline;
+    }
+    
+    .password-strength .progress {
+        border-radius: 4px;
+        height: 4px;
+    }
+    
+    .password-strength .progress-bar {
+        transition: all 0.2s ease;
+    }
+    
+    .captcha-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        position: relative;
+    }
+    
+    .captcha-image {
+        height: 36px;
+        border: 1px solid var(--border-color);
+        cursor: pointer;
+        border-radius: 4px;
+    }
+    
+    .captcha-refresh,
+    .captcha-size-toggle {
+        position: absolute;
+        right: 4px;
+        color: var(--neutral-color);
+        cursor: pointer;
+        font-size: 12px;
+        padding: 4px;
+        transition: color 0.2s ease;
+    }
+    
+    .captcha-refresh:hover,
+    .captcha-size-toggle:hover {
+        color: var(--primary-color);
+    }
+    
+    .captcha-size-toggle {
+        right: 22px;
+    }
+    
+    .form-label {
+        font-weight: 500;
+        color: var(--text-color);
+        margin-bottom: 5px;
+    }
+    
+    .text-danger {
+        color: var(--secondary-color) !important;
+    }
+    
+    .text-muted {
+        color: var(--neutral-color) !important;
+    }
+    
+    /* 响应式设计 */
+    @media (max-width: 576px) {
+        .register-container {
+            padding: 10px;
+        }
+        
+        .register-body {
+            padding: 15px;
+        }
+        
+        .register-header {
+            padding: 12px;
+        }
+        
+        .system-title {
+            font-size: 1.1rem;
+        }
+        
+        .register-logo {
+            max-width: 45px;
+            max-height: 45px;
+        }
+        
+        .form-control, .form-select {
+            padding: 8px 12px;
+        }
+        
+        .btn-register {
+            padding: 8px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="register-container">
+    <div class="register-card">
+        <div class="register-header">
+            <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" class="register-logo">
+            <div class="system-title">Docs-Sign System</div>
+            <div class="system-subtitle">{{ _('register_title') }}</div>
+        </div>
+        <div class="register-body">
+                <form method="POST" id="registerForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-2">
+                                <label for="{{ form.username.id }}" class="form-label">Username</label>
+                                {{ form.username(class="form-control", placeholder=_('username')) }}
+                                {% if form.username.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.username.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-2">
+                                <label for="{{ form.display_name.id }}" class="form-label">Display Name</label>
+                                {{ form.display_name(class="form-control", placeholder=_('display_name')) }}
+                                {% if form.display_name.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.display_name.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-2">
+                        <label for="{{ form.email.id }}" class="form-label">Email</label>
+                        {{ form.email(class="form-control", placeholder=_('email')) }}
+                        {% if form.email.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.email.errors %}
+                                    <div>{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-2">
+                                <label for="{{ form.password.id }}" class="form-label">Password</label>
+                                {{ form.password(class="form-control", placeholder=_('password'), id="password") }}
+                                {% if form.password.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.password.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <div class="password-strength mt-1">
+                                    <div class="progress">
+                                        <div class="progress-bar" id="strengthBar" style="width: 0%"></div>
+                                    </div>
+                                    <small class="text-muted" id="strengthText">{{ _('enter_password') }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-2">
+                                <label for="{{ form.password2.id }}" class="form-label">Confirm Password</label>
+                                {{ form.password2(class="form-control", placeholder=_('confirm_password'), id="password2") }}
+                                {% if form.password2.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.password2.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <div class="mt-1">
+                                    <small class="text-muted" id="matchText"></small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-2">
+                                <label for="{{ form.language.id }}" class="form-label">Language</label>
+                                {{ form.language(class="form-select") }}
+                                {% if form.language.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.language.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.captcha.id }}" class="form-label">Captcha</label>
+                                <div class="captcha-container">
+                                    {{ form.captcha(class="form-control", placeholder=_('captcha'), style="flex: 1;") }}
+                                    <img id="captcha-image" src="{{ captcha_image }}" alt="{{ _('captcha') }}" class="captcha-image" onclick="refreshCaptcha()">
+                                    <i class="bi bi-arrow-clockwise captcha-refresh" onclick="refreshCaptcha()" title="{{ _('refresh_captcha') }}"></i>
+                                    <i class="bi bi-zoom-in captcha-size-toggle" onclick="toggleCaptchaSize()" title="Toggle captcha size"></i>
+                                </div>
+                                {% if form.captcha.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.captcha.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary btn-register" id="submitBtn">
+                    <i class="bi bi-person-plus me-1"></i>{{ _('register') }}
+                </button>
+            </div>
+        </form>
+        
+        <div class="login-link">
+            <p class="mb-0">{{ _('already_have_account') }} <a href="{{ url_for('login') }}">{{ _('login_now') }}</a></p>
+        </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Password strength check
+    document.getElementById('password').addEventListener('input', function() {
+        const password = this.value;
+        const strengthBar = document.getElementById('strengthBar');
+        const strengthText = document.getElementById('strengthText');
+        
+        let strength = 0;
+        let strengthLabel = '';
+        
+        if (password.length >= 6) strength += 25;
+        if (password.match(/[a-z]/)) strength += 25;
+        if (password.match(/[A-Z]/)) strength += 25;
+        if (password.match(/[0-9]/)) strength += 25;
+        
+        strengthBar.style.width = strength + '%';
+        
+        if (strength < 25) {
+            strengthBar.className = 'progress-bar bg-danger';
+            strengthLabel = '{{ _("weak") }}';
+        } else if (strength < 50) {
+            strengthBar.className = 'progress-bar bg-warning';
+            strengthLabel = '{{ _("fair") }}';
+        } else if (strength < 75) {
+            strengthBar.className = 'progress-bar bg-info';
+            strengthLabel = '{{ _("good") }}';
+        } else {
+            strengthBar.className = 'progress-bar bg-success';
+            strengthLabel = '{{ _("strong") }}';
+        }
+        
+        strengthText.textContent = strengthLabel;
+        
+        if (password.length < 6) {
+            this.classList.remove('is-valid');
+            this.classList.add('is-invalid');
+        } else {
+            this.classList.remove('is-invalid');
+            this.classList.add('is-valid');
+        }
+    });
+    
+    // Confirm password check
+    document.getElementById('password2').addEventListener('input', function() {
+        const password = document.getElementById('password').value;
+        const confirmPassword = this.value;
+        const matchText = document.getElementById('matchText');
+        
+        if (confirmPassword.length > 0) {
+            if (password !== confirmPassword) {
+                this.classList.remove('is-valid');
+                this.classList.add('is-invalid');
+                matchText.textContent = '{{ _("passwords_do_not_match") }}';
+                matchText.className = 'text-danger small';
+            } else {
+                this.classList.remove('is-invalid');
+                this.classList.add('is-valid');
+                matchText.textContent = '{{ _("passwords_match") }}';
+                matchText.className = 'text-success small';
+            }
+        } else {
+            this.classList.remove('is-valid', 'is-invalid');
+            matchText.textContent = '';
+        }
+    });
+    
+    // Submit form on Enter key
+    document.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            document.querySelector('form').submit();
+        }
+    });
+</script>
+{% endblock %} 

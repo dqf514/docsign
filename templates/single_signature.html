@@ -1,0 +1,914 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('single_signature_title') }} - {{ session.session_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0">
+                        <i class="bi bi-person me-2"></i>{{ _('single_signature_title') }}
+                    </h5>
+                    <small class="text-muted">{{ _('document') }}：{{ get_filename_without_ext(session.filename) }}</small>
+                </div>
+                <!-- 二维码区域 -->
+                <div class="qr-code-container">
+                    <!-- 动态箭头提示 -->
+                    <div class="qr-code-hint" id="qrCodeHint">
+                        <div class="hint-arrow">
+                            <i class="bi bi-arrow-right"></i>
+                        </div>
+                        <div class="hint-text">
+                            <span>Click QR Code</span>
+                            <span>Use Mobile to Sign</span>
+                        </div>
+                    </div>
+                    
+                    <div class="qr-code-toggle" onclick="toggleQRCode()" title="Scan to Sign on Mobile">
+                        <i class="bi bi-qr-code"></i>
+                    </div>
+                    <div class="qr-code-popup" id="qrCodePopup" style="display: none;">
+                        <div class="qr-code-content">
+                            <div class="qr-code-header">
+                                <h6><i class="bi bi-mobile me-2"></i>Scan to Sign on Mobile</h6>
+                                <button type="button" class="btn-close" onclick="toggleQRCode()"></button>
+                            </div>
+                            <div class="qr-code-body">
+                                <div class="qr-code-image" id="qrCodeImage">
+                                    <div class="loading-spinner">
+                                        <i class="bi bi-arrow-clockwise spin"></i>
+                                        <p>Generating QR code...</p>
+                                    </div>
+                                </div>
+                                <div class="qr-code-text">
+                                    <p class="mb-2"><strong>Use your mobile device for better signing experience</strong></p>
+                                    <p class="small text-muted">Scan the QR code with your phone camera to open the signing page on your mobile device.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.signer_name.label(class="form-label") }}
+                                <div class="position-relative">
+                                    {{ form.signer_name(class="form-control", id="signer_name", autocomplete="off") }}
+                                    <!-- 用户搜索下拉框 -->
+                                    <div id="userSearchDropdown" class="user-search-dropdown" style="display: none;">
+                                        <div class="search-loading" id="searchLoading" style="display: none;">
+                                            <i class="bi bi-arrow-clockwise spin"></i>
+                                            <span>Searching...</span>
+                                        </div>
+                                        <div class="search-results" id="searchResults"></div>
+                                    </div>
+                                </div>
+                                {% if form.signer_name.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.signer_name.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <small class="text-muted">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Enter username to automatically search Microsoft 365 users
+                                </small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.signer_email.label(class="form-label") }}
+                                {{ form.signer_email(class="form-control", id="signer_email") }}
+                                {% if form.signer_email.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.signer_email.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    
+                    <!-- 提示信息 -->
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>{{ _('info') }}：</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>{{ _('single_instruction_1') }}</li>
+                            <li>{{ _('single_instruction_2') }}</li>
+                            <li>{{ _('single_instruction_3') }}</li>
+                            <li>{{ _('single_instruction_4') }}</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('select_signature_type', session_id=session.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>{{ _('return_to_select_type') }}
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send me-2"></i>{{ _('create_signature_link') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Bootstrap Icons 旋转动画 */
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+</style>
+
+<script>
+// 用户搜索功能
+class UserSearch {
+    constructor() {
+        this.searchInput = document.getElementById('signer_name');
+        this.emailInput = document.getElementById('signer_email');
+        this.dropdown = document.getElementById('userSearchDropdown');
+        this.loading = document.getElementById('searchLoading');
+        this.results = document.getElementById('searchResults');
+        this.searchTimeout = null;
+        this.isSearching = false;
+        this.isAutoFilling = false; // 添加标志防止自动填充后重复搜索
+        
+        this.init();
+    }
+    
+    init() {
+        if (!this.searchInput) return;
+        
+        // 监听输入事件
+        this.searchInput.addEventListener('input', (e) => {
+            this.handleInput(e.target.value);
+        });
+        
+        // 监听焦点事件
+        this.searchInput.addEventListener('focus', () => {
+            if (this.searchInput.value.trim().length >= 2) {
+                this.showDropdown();
+            }
+        });
+        
+        // 监听键盘事件
+        this.searchInput.addEventListener('keydown', (e) => {
+            this.handleKeydown(e);
+        });
+        
+        // 点击外部关闭下拉框
+        document.addEventListener('click', (e) => {
+            if (!this.dropdown.contains(e.target) && e.target !== this.searchInput) {
+                this.hideDropdown();
+            }
+        });
+    }
+    
+    handleInput(value) {
+        const query = value.trim();
+        
+        // 如果正在自动填充，不进行搜索
+        if (this.isAutoFilling) {
+            return;
+        }
+        
+        // 清除之前的搜索定时器
+        if (this.searchTimeout) {
+            clearTimeout(this.searchTimeout);
+        }
+        
+        // 如果查询太短，隐藏下拉框
+        if (query.length < 2) {
+            this.hideDropdown();
+            return;
+        }
+        
+        // 延迟搜索，避免频繁请求
+        this.searchTimeout = setTimeout(() => {
+            this.searchUsers(query);
+        }, 300);
+    }
+    
+    async searchUsers(query) {
+        if (this.isSearching) return;
+        
+        this.isSearching = true;
+        this.showLoading();
+        
+        try {
+            const response = await fetch('/api/search_users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    query: query,
+                    limit: 10
+                })
+            });
+            
+            if (!response.ok) {
+                throw new Error('Search failed');
+            }
+            
+            const data = await response.json();
+            if (data.success) {
+                this.displayResults(data.users);
+            } else {
+                this.showError(data.message || 'Search failed');
+            }
+        } catch (error) {
+            console.error('User search failed:', error);
+            this.showError('Network error, please try again later');
+        } finally {
+            this.isSearching = false;
+            this.hideLoading();
+        }
+    }
+    
+    displayResults(users) {
+        if (!users || users.length === 0) {
+            this.showNoResults();
+            return;
+        }
+        
+        const html = users.map(user => this.createUserItem(user)).join('');
+        this.results.innerHTML = html;
+        this.showDropdown();
+        
+        // 添加点击事件
+        this.results.querySelectorAll('.user-search-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const userData = JSON.parse(item.dataset.user);
+                this.selectUser(userData);
+            });
+        });
+    }
+    
+    createUserItem(user) {
+        const avatar = this.getUserAvatar(user.displayName);
+        const details = [];
+        
+        if (user.jobTitle) details.push(`<span><i class="bi bi-briefcase me-1"></i>${user.jobTitle}</span>`);
+        if (user.department) details.push(`<span><i class="bi bi-building me-1"></i>${user.department}</span>`);
+        if (user.officeLocation) details.push(`<span><i class="bi bi-geo-alt me-1"></i>${user.officeLocation}</span>`);
+        
+        return `
+            <div class="user-search-item" data-user='${JSON.stringify(user)}' 
+                 data-email="${user.email || user.mail || user.userPrincipalName}" 
+                 data-name="${user.displayName}" 
+                 data-department="${user.department || ''}" 
+                 data-job-title="${user.jobTitle || ''}">
+                <div class="user-avatar">${avatar}</div>
+                <div class="user-info">
+                    <div class="user-name">${user.displayName}</div>
+                    <div class="user-email">${user.email || user.mail || user.userPrincipalName}</div>
+                    ${details.length > 0 ? `<div class="user-details">${details.join('')}</div>` : ''}
+                </div>
+            </div>
+        `;
+    }
+    
+    getUserAvatar(name) {
+        if (!name) return '?';
+        const words = name.split(' ');
+        if (words.length >= 2) {
+            return (words[0][0] + words[1][0]).toUpperCase();
+        }
+        return name[0].toUpperCase();
+    }
+    
+    selectUser(user) {
+        // 设置自动填充标志
+        this.isAutoFilling = true;
+        
+        this.searchInput.value = user.displayName;
+        this.emailInput.value = user.email || user.mail || user.userPrincipalName;
+        
+        this.hideDropdown();
+        
+        // 触发change事件而不是input事件，避免重新搜索
+        this.searchInput.dispatchEvent(new Event('change', { bubbles: true }));
+        this.emailInput.dispatchEvent(new Event('change', { bubbles: true }));
+        
+        // 显示成功提示
+        this.showSuccessMessage(`User information auto-filled: ${user.displayName}`);
+        
+        // 延迟重置自动填充标志，确保所有事件处理完成
+        setTimeout(() => {
+            this.isAutoFilling = false;
+        }, 100);
+    }
+    
+    showLoading() {
+        this.loading.style.display = 'flex';
+        this.results.innerHTML = '';
+        this.showDropdown();
+    }
+    
+    hideLoading() {
+        this.loading.style.display = 'none';
+    }
+    
+    showNoResults() {
+        this.results.innerHTML = '<div class="no-results">No matching users found</div>';
+        this.showDropdown();
+    }
+    
+    showError(message) {
+        this.results.innerHTML = `<div class="search-error">${message}</div>`;
+        this.showDropdown();
+    }
+    
+    showSuccessMessage(message) {
+        // 创建成功提示元素
+        const successDiv = document.createElement('div');
+        successDiv.className = 'alert alert-success alert-dismissible fade show';
+        successDiv.style.position = 'fixed';
+        successDiv.style.top = '20px';
+        successDiv.style.right = '20px';
+        successDiv.style.zIndex = '9999';
+        successDiv.style.minWidth = '300px';
+        successDiv.innerHTML = `
+            <i class="bi bi-check-circle me-2"></i>${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(successDiv);
+        
+        // 3秒后自动移除
+        setTimeout(() => {
+            if (successDiv.parentNode) {
+                successDiv.parentNode.removeChild(successDiv);
+            }
+        }, 3000);
+    }
+    
+    showDropdown() {
+        this.dropdown.style.display = 'block';
+    }
+    
+    hideDropdown() {
+        this.dropdown.style.display = 'none';
+    }
+    
+    handleKeydown(e) {
+        if (e.key === 'Escape') {
+            this.hideDropdown();
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const emailCheckbox = document.getElementById('send_email');
+    const emailInput = document.getElementById('signer_email');
+    
+    // 初始化用户搜索功能
+    new UserSearch();
+    
+    // 监听邮件复选框变化
+    emailCheckbox.addEventListener('change', function() {
+        if (this.checked && !emailInput.value.trim()) {
+            emailInput.focus();
+        }
+    });
+    
+    // 表单验证
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(e) {
+        const sendEmail = emailCheckbox.checked;
+        const email = emailInput.value.trim();
+        
+        if (sendEmail && !email) {
+            e.preventDefault();
+            alert('{{ _("please_configure_email") }}');
+            emailInput.focus();
+            return false;
+        }
+        
+        // 显示提交状态
+        const submitBtn = form.querySelector('button[type="submit"]');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("creating") }}';
+    });
+});
+</script>
+
+<style>
+/* 二维码相关样式 */
+.qr-code-container {
+    position: relative;
+}
+
+.qr-code-toggle {
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.qr-code-toggle:hover {
+    background-color: #e9ecef;
+    border-color: #007bff;
+    color: #007bff;
+}
+
+.qr-code-toggle i {
+    font-size: 18px;
+}
+
+/* 动态箭头提示样式 */
+.qr-code-hint {
+    position: absolute;
+    right: 50px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 20px;
+    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+    animation: pulseHint 2s ease-in-out infinite;
+    z-index: 1000;
+}
+
+.hint-arrow {
+    margin-right: 8px;
+    animation: bounceArrow 1.5s ease-in-out infinite;
+}
+
+.hint-arrow i {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.hint-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.hint-text span:first-child {
+    font-size: 11px;
+    opacity: 0.9;
+}
+
+.hint-text span:last-child {
+    font-weight: 600;
+}
+
+/* 箭头动画 */
+@keyframes bounceArrow {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    50% {
+        transform: translateX(5px);
+    }
+}
+
+/* 提示框脉冲动画 */
+@keyframes pulseHint {
+    0%, 100% {
+        transform: translateY(-50%) scale(1);
+        box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+    }
+    50% {
+        transform: translateY(-50%) scale(1.05);
+        box-shadow: 0 6px 16px rgba(0, 123, 255, 0.4);
+    }
+}
+
+.qr-code-popup {
+    position: absolute;
+    top: 50px;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    min-width: 280px;
+    max-width: 320px;
+}
+
+.qr-code-content {
+    padding: 0;
+}
+
+.qr-code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    border-bottom: 1px solid #e9ecef;
+    background-color: #f8f9fa;
+    border-radius: 8px 8px 0 0;
+}
+
+.qr-code-header h6 {
+    margin: 0;
+    color: #495057;
+    font-weight: 600;
+}
+
+.qr-code-header .btn-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #6c757d;
+    cursor: pointer;
+    padding: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-code-header .btn-close:hover {
+    color: #dc3545;
+}
+
+.qr-code-body {
+    padding: 20px;
+}
+
+.qr-code-image {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+.qr-code-image img {
+    max-width: 200px;
+    height: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+}
+
+.loading-spinner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    color: #6c757d;
+}
+
+.loading-spinner i {
+    font-size: 24px;
+    margin-bottom: 10px;
+}
+
+.loading-spinner p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.qr-code-text {
+    text-align: center;
+}
+
+.qr-code-text p {
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+
+/* 用户搜索下拉框样式 */
+.user-search-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.search-loading {
+    padding: 15px;
+    text-align: center;
+    color: #6c757d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.search-loading i {
+    font-size: 16px;
+}
+
+.search-results {
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.user-search-item {
+    padding: 12px 15px;
+    border-bottom: 1px solid #f8f9fa;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-search-item:hover {
+    background-color: #f8f9fa;
+}
+
+.user-search-item:last-child {
+    border-bottom: none;
+}
+
+.user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.user-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.user-name {
+    font-weight: 600;
+    color: #212529;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.user-email {
+    font-size: 13px;
+    color: #6c757d;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.user-details {
+    font-size: 12px;
+    color: #868e96;
+    margin-top: 2px;
+}
+
+.user-details span {
+    margin-right: 8px;
+}
+
+.user-details span:last-child {
+    margin-right: 0;
+}
+
+.no-results {
+    padding: 20px 15px;
+    text-align: center;
+    color: #6c757d;
+    font-style: italic;
+}
+
+.search-error {
+    padding: 15px;
+    text-align: center;
+    color: #dc3545;
+    background-color: #f8d7da;
+    border-left: 4px solid #dc3545;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .qr-code-popup {
+        right: -50px;
+        min-width: 260px;
+    }
+    
+    .qr-code-hint {
+        right: 45px;
+        padding: 6px 10px;
+    }
+    
+    .hint-text {
+        font-size: 11px;
+    }
+    
+    .hint-text span:first-child {
+        font-size: 10px;
+    }
+    
+    .hint-arrow i {
+        font-size: 14px;
+    }
+    
+    .user-search-dropdown {
+        max-height: 250px;
+    }
+    
+    .user-search-item {
+        padding: 10px 12px;
+    }
+    
+    .user-avatar {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 480px) {
+    .qr-code-hint {
+        right: 40px;
+        padding: 4px 8px;
+    }
+    
+    .hint-text {
+        font-size: 10px;
+    }
+    
+    .hint-text span:first-child {
+        font-size: 9px;
+    }
+    
+    .hint-arrow i {
+        font-size: 12px;
+    }
+    
+    .user-search-dropdown {
+        max-height: 200px;
+    }
+    
+    .user-search-item {
+        padding: 8px 10px;
+    }
+    
+    .user-avatar {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+    }
+    
+    .user-name {
+        font-size: 14px;
+    }
+    
+    .user-email {
+        font-size: 12px;
+    }
+}
+</style>
+
+<script>
+// 二维码相关功能
+function toggleQRCode() {
+    const popup = document.getElementById('qrCodePopup');
+    const hint = document.getElementById('qrCodeHint');
+    const isVisible = popup.style.display !== 'none';
+    
+    if (isVisible) {
+        popup.style.display = 'none';
+    } else {
+        popup.style.display = 'block';
+        generateQRCode();
+    }
+    
+    // 隐藏提示
+    hideQRCodeHint();
+}
+
+function showQRCodeHint() {
+    const hint = document.getElementById('qrCodeHint');
+    if (hint) {
+        hint.style.display = 'flex';
+    }
+}
+
+function hideQRCodeHint() {
+    const hint = document.getElementById('qrCodeHint');
+    if (hint) {
+        hint.style.display = 'none';
+    }
+}
+
+function generateQRCode() {
+    const qrImageContainer = document.getElementById('qrCodeImage');
+    const currentUrl = window.location.href;
+    
+    // 显示加载状态
+    qrImageContainer.innerHTML = `
+        <div class="loading-spinner">
+            <i class="bi bi-arrow-clockwise spin"></i>
+            <p>Generating QR code...</p>
+        </div>
+    `;
+    
+    // 生成二维码 - 使用当前页面的完整URL
+    fetch(`/api/qrcode/current?url=${encodeURIComponent(currentUrl)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to generate QR code');
+            }
+            return response.text();
+        })
+        .then(qrCodeData => {
+            // 显示二维码图片
+            qrImageContainer.innerHTML = `
+                <img src="${qrCodeData}" alt="QR Code" class="qr-image">
+            `;
+        })
+        .catch(error => {
+            console.error('QR code generation failed:', error);
+            // 显示错误状态
+            qrImageContainer.innerHTML = `
+                <div class="loading-spinner">
+                    <i class="bi bi-exclamation-triangle" style="color: #dc3545;"></i>
+                    <p style="color: #dc3545;">Generation failed</p>
+                </div>
+            `;
+        });
+}
+
+// 检测是否为移动设备
+function isMobileDevice() {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+           window.innerWidth <= 768;
+}
+
+// 点击外部关闭二维码弹窗
+document.addEventListener('click', function(e) {
+    const popup = document.getElementById('qrCodePopup');
+    const toggle = document.querySelector('.qr-code-toggle');
+    const hint = document.getElementById('qrCodeHint');
+    
+    if (popup && popup.style.display !== 'none') {
+        if (!popup.contains(e.target) && !toggle.contains(e.target)) {
+            popup.style.display = 'none';
+        }
+    }
+    
+    // 点击任何地方都隐藏提示
+    if (hint && hint.style.display !== 'none') {
+        if (!hint.contains(e.target) && !toggle.contains(e.target)) {
+            hideQRCodeHint();
+        }
+    }
+});
+
+// 页面加载完成后显示提示
+document.addEventListener('DOMContentLoaded', function() {
+    // 只在电脑端显示二维码提示
+    if (!isMobileDevice()) {
+        showQRCodeHint();
+        
+        // 10秒后自动隐藏提示
+        setTimeout(() => {
+            hideQRCodeHint();
+        }, 10000);
+    }
+});
+</script>
+{% endblock %} 

@@ -1,0 +1,690 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('email_settings_title') }} - DocSign{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Email preference settings -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-gear me-2"></i>{{ _('email_preference') }}
+                </h5>
+                <small class="text-muted">{{ _('email_preference_desc') }}</small>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('email_preference') }}">
+                    {{ preference_form.hidden_tag() }}
+                    
+                    <div class="mb-4">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-check mb-3">
+                                    <input type="radio" class="form-check-input" name="email_preference" 
+                                           value="system" id="system-radio" 
+                                           {{ 'checked' if current_user.email_preference == 'system' else '' }}>
+                                    <label class="form-check-label" for="system-radio">
+                                        <strong>{{ _('use_system_default') }}</strong><br>
+                                        <small class="text-muted">{{ _('use_system_default_desc') }}</small>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mb-3">
+                                    <input type="radio" class="form-check-input" name="email_preference" 
+                                           value="custom" id="custom-radio"
+                                           {{ 'checked' if current_user.email_preference == 'custom' else '' }}>
+                                    <label class="form-check-label" for="custom-radio">
+                                        <strong>{{ _('use_custom_config') }}</strong><br>
+                                        <small class="text-muted">{{ _('use_custom_config_desc') }}</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Show configuration selection when custom is chosen -->
+                        <div id="custom-config-section" class="mt-3" style="{{ 'display: block;' if current_user.email_preference == 'custom' else 'display: none;' }}">
+                            <label class="form-label">{{ _('select_default_config') }}</label>
+                            <select class="form-select" name="default_email_config_id">
+                                <option value="">{{ _('please_select_config') }}</option>
+                                {% for config in user_configs %}
+                                <option value="{{ config.id }}" 
+                                        {{ 'selected' if current_user.default_email_config_id == config.id else '' }}>
+                                    {{ config.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            {% if not user_configs %}
+                            <small class="text-warning">{{ _('no_custom_configs') }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>{{ _('save_preference') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- System email configuration information (read-only) -->
+        {% if system_config %}
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0">
+                        <i class="bi bi-shield-check me-2"></i>{{ _('system_default_email_config') }}
+                    </h5>
+                    <small class="text-muted">{{ _('system_default_email_desc') }}</small>
+                </div>
+                {% if current_user.role == 'admin' %}
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editSystemConfigModal">
+                    <i class="bi bi-pencil me-1"></i>Edit Configuration
+                </button>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>{{ _('config_name') }}：</strong>{{ system_config.name }}</p>
+                        <p class="mb-1"><strong>{{ _('smtp_server_port') }}：</strong>{{ system_config.smtp_server }}:{{ system_config.smtp_port }}</p>
+                        <p class="mb-1"><strong>{{ _('sender_info_short') }}：</strong>{{ system_config.sender_name }} &lt;{{ system_config.sender_email }}&gt;</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>{{ _('encryption_method') }}：</strong>{{ 'TLS' if system_config.use_tls else _('no') }}</p>
+                        <p class="mb-1"><strong>{{ _('config_status') }}：</strong>
+                            <span class="badge bg-success">{{ _('available') }}</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Custom email configuration management -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0">
+                        <i class="bi bi-envelope-gear me-2"></i>{{ _('custom_email_configs') }}
+                    </h5>
+                    <small class="text-muted">{{ _('manage_email_configs') }}</small>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#configModal">
+                    <i class="bi bi-plus me-1"></i>{{ _('add_config') }}
+                </button>
+            </div>
+            <div class="card-body">
+                {% if user_configs %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>{{ _('config_name') }}</th>
+                                <th>{{ _('smtp_server_port') }}</th>
+                                <th>{{ _('sender_info_short') }}</th>
+                                <th>{{ _('config_status') }}</th>
+                                <th>{{ _('actions') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for config in user_configs %}
+                            <tr>
+                                <td>
+                                    <strong>{{ config.name }}</strong>
+                                    {% if current_user.default_email_config_id == config.id %}
+                                    <span class="badge bg-primary ms-2">{{ _('default_config') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ config.smtp_server }}:{{ config.smtp_port }}</td>
+                                <td>{{ config.sender_name }}<br>
+                                    <small class="text-muted">{{ config.sender_email }}</small>
+                                </td>
+                                <td>
+                                    {% if config.is_active %}
+                                    <span class="badge bg-success">{{ _('enabled') }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">{{ _('disabled') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-info" 
+                                                onclick="editConfig({{ config.id }})">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-warning" 
+                                                onclick="testConfig({{ config.id }})">
+                                            <i class="bi bi-send"></i>
+                                        </button>
+                                        {% if current_user.default_email_config_id != config.id %}
+                                        <button type="button" class="btn btn-outline-danger" 
+                                                onclick="deleteConfig({{ config.id }})">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-envelope-slash text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="text-muted mt-2">{{ _('no_custom_email_configs') }}</h6>
+                    <p class="text-muted">{{ _('create_first_config') }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Email configuration modal -->
+<div class="modal fade" id="configModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-envelope-gear me-2"></i>
+                    <span id="modal-title">{{ _('add_email_config') }}</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="config-form" method="POST" action="{{ url_for('manage_email_config') }}">
+                <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" id="config-id" name="config_id" value="">
+                    
+                    <!-- Basic information -->
+                    <div class="mb-4">
+                        <h6>{{ _('basic_info') }}</h6>
+                        <div class="mb-3">
+                            <label for="config-name" class="form-label">{{ _('config_name') }}</label>
+                            <input type="text" class="form-control" id="config-name" name="name" required>
+                        </div>
+                    </div>
+                    
+                    <!-- SMTP configuration -->
+                    <div class="mb-4">
+                        <h6>{{ _('smtp_config') }}</h6>
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="mb-3">
+                                    <label for="smtp-server" class="form-label">{{ _('smtp_server') }}</label>
+                                    <input type="text" class="form-control" id="smtp-server" name="smtp_server" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="smtp-port" class="form-label">{{ _('smtp_port') }}</label>
+                                    <input type="number" class="form-control" id="smtp-port" name="smtp_port" value="587" required>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="smtp-username" class="form-label">{{ _('smtp_username') }}</label>
+                                    <input type="text" class="form-control" id="smtp-username" name="smtp_username" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="smtp-password" class="form-label">{{ _('smtp_password') }}</label>
+                                    <input type="password" class="form-control" id="smtp-password" name="smtp_password">
+                                    <small class="text-muted" id="password-hint" style="display: none;">{{ _('enter_password') }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="use-tls" name="use_tls" checked>
+                                <label class="form-check-label" for="use-tls">{{ _('use_tls') }}</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Sender information -->
+                    <div class="mb-4">
+                        <h6>{{ _('sender_info') }}</h6>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="sender-name" class="form-label">{{ _('sender_name') }}</label>
+                                    <input type="text" class="form-control" id="sender-name" name="sender_name" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="sender-email" class="form-label">{{ _('sender_email') }}</label>
+                                    <input type="email" class="form-control" id="sender-email" name="sender_email" required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick configuration -->
+                    <div class="mb-4">
+                        <h6>{{ _('quick_config') }}</h6>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100" onclick="quickConfig('gmail')">Gmail</button>
+                            </div>
+                            <div class="col-md-3">
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100" onclick="quickConfig('qq')">QQ Mail</button>
+                            </div>
+                            <div class="col-md-3">
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100" onclick="quickConfig('163')">163 Mail</button>
+                            </div>
+                            <div class="col-md-3">
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100" onclick="quickConfig('outlook')">Outlook</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('cancel') }}</button>
+                    <button type="button" class="btn btn-warning" id="test-config-btn">
+                        <i class="bi bi-send me-1"></i>{{ _('test_email') }}
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>{{ _('save') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    // 邮件偏好切换
+    const systemRadio = document.getElementById('system-radio');
+    const customRadio = document.getElementById('custom-radio');
+    const customSection = document.getElementById('custom-config-section');
+    
+    function toggleCustomSection() {
+        if (customRadio.checked) {
+            customSection.style.display = 'block';
+        } else {
+            customSection.style.display = 'none';
+        }
+    }
+    
+    systemRadio.addEventListener('change', toggleCustomSection);
+    customRadio.addEventListener('change', toggleCustomSection);
+    
+    // 测试邮件配置
+    document.getElementById('test-config-btn').addEventListener('click', function() {
+        const formData = new FormData(document.getElementById('config-form'));
+        const button = this;
+        const originalText = button.innerHTML;
+        
+        button.disabled = true;
+        button.innerHTML = '<i class="bi bi-arrow-clockwise spin me-1"></i>{{ _("send") }}...';
+        
+        fetch('/test_email_config', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('{{ _("test_email_sent") }}');
+            } else {
+                alert('{{ _("test_email_failed") }}: ' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('{{ _("test_email_failed") }}: ' + error.message);
+        })
+        .finally(() => {
+            button.disabled = false;
+            button.innerHTML = originalText;
+        });
+    });
+});
+
+// 编辑配置
+function editConfig(configId) {
+    document.getElementById('modal-title').textContent = '{{ _("edit") }}{{ _("email_settings") }}';
+    document.getElementById('config-id').value = configId;
+    document.getElementById('password-hint').style.display = 'block';
+    
+    // 获取配置详情
+    fetch(`/api/email_config/${configId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const config = data.config;
+                document.getElementById('config-name').value = config.name;
+                document.getElementById('smtp-server').value = config.smtp_server;
+                document.getElementById('smtp-port').value = config.smtp_port;
+                document.getElementById('smtp-username').value = config.smtp_username;
+                document.getElementById('smtp-password').value = ''; // 密码不回填
+                document.getElementById('use-tls').checked = config.use_tls;
+                document.getElementById('sender-name').value = config.sender_name;
+                document.getElementById('sender-email').value = config.sender_email;
+                
+                // 显示模态框
+                const modal = new bootstrap.Modal(document.getElementById('configModal'));
+                modal.show();
+            }
+        })
+        .catch(error => {
+            alert('{{ _("error") }}: ' + error.message);
+        });
+}
+
+// 测试配置
+function testConfig(configId) {
+    const testEmail = prompt('Please enter test email address:');
+    if (!testEmail) return;
+    
+    // 验证邮箱格式
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(testEmail)) {
+        alert('Please enter a valid email address');
+        return;
+    }
+    
+    const button = event.target.closest('button');
+    const originalHTML = button.innerHTML;
+    
+    button.disabled = true;
+    button.innerHTML = '<i class="bi bi-hourglass-split"></i>';
+    
+    fetch('/api/test_email', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({
+            test_email: testEmail,
+            config_id: configId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('{{ _("test_email_sent") }}');
+        } else {
+            alert('{{ _("test_email_failed") }}: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Test email sending error:', error);
+        alert('{{ _("test_email_failed") }}: 网络错误或服务器异常');
+    })
+    .finally(() => {
+        button.disabled = false;
+        button.innerHTML = originalHTML;
+    });
+}
+
+// 删除配置
+function deleteConfig(configId) {
+    if (confirm('{{ _("confirm") }}{{ _("delete") }}{{ _("email_settings") }}？')) {
+        fetch(`/api/email_config/${configId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ _("delete_failed") }}: ' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('{{ _("delete_failed") }}: ' + error.message);
+        });
+    }
+}
+
+// 快速配置
+function quickConfig(provider) {
+    const configs = {
+        gmail: {
+            smtp_server: 'smtp.gmail.com',
+            smtp_port: 587,
+            use_tls: true
+        },
+        qq: {
+            smtp_server: 'smtp.qq.com',
+            smtp_port: 587,
+            use_tls: true
+        },
+        163: {
+            smtp_server: 'smtp.163.com',
+            smtp_port: 587,
+            use_tls: true
+        },
+        outlook: {
+            smtp_server: 'smtp-mail.outlook.com',
+            smtp_port: 587,
+            use_tls: true
+        }
+    };
+    
+    const config = configs[provider];
+    if (config) {
+        document.getElementById('smtp-server').value = config.smtp_server;
+        document.getElementById('smtp-port').value = config.smtp_port;
+        document.getElementById('use-tls').checked = config.use_tls;
+    }
+}
+
+// 重置模态框
+document.getElementById('configModal').addEventListener('hidden.bs.modal', function() {
+    document.getElementById('modal-title').textContent = '{{ _("add_email_config") }}';
+    document.getElementById('config-form').reset();
+    document.getElementById('config-id').value = '';
+    document.getElementById('password-hint').style.display = 'none';
+});
+</script>
+
+<!-- Edit System Configuration Modal -->
+{% if current_user.role == 'admin' and system_config %}
+<div class="modal fade" id="editSystemConfigModal" tabindex="-1" aria-labelledby="editSystemConfigModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editSystemConfigModalLabel">
+                    <i class="bi bi-pencil me-2"></i>Edit System Email Configuration
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="editSystemConfigForm">
+                <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Note:</strong> Leave password field empty to keep the current password unchanged.
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-config-name" class="form-label">Configuration Name *</label>
+                                <input type="text" class="form-control" id="system-config-name" name="name" 
+                                       value="{{ system_config.name }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-smtp-server" class="form-label">SMTP Server *</label>
+                                <input type="text" class="form-control" id="system-smtp-server" name="smtp_server" 
+                                       value="{{ system_config.smtp_server }}" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-smtp-port" class="form-label">SMTP Port *</label>
+                                <input type="number" class="form-control" id="system-smtp-port" name="smtp_port" 
+                                       value="{{ system_config.smtp_port }}" min="1" max="65535" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-smtp-username" class="form-label">SMTP Username</label>
+                                <input type="text" class="form-control" id="system-smtp-username" name="smtp_username" 
+                                       value="{{ system_config.smtp_username }}">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-smtp-password" class="form-label">SMTP Password</label>
+                                <input type="password" class="form-control" id="system-smtp-password" name="smtp_password" 
+                                       placeholder="Leave empty to keep current password">
+                                <div class="form-text">Leave empty to keep the current password unchanged</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <div class="form-check mt-4">
+                                    <input type="checkbox" class="form-check-input" id="system-use-tls" name="use_tls" 
+                                           {{ 'checked' if system_config.use_tls else '' }}>
+                                    <label class="form-check-label" for="system-use-tls">
+                                        Use TLS Encryption
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-sender-name" class="form-label">Sender Name</label>
+                                <input type="text" class="form-control" id="system-sender-name" name="sender_name" 
+                                       value="{{ system_config.sender_name }}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="system-sender-email" class="form-label">Sender Email *</label>
+                                <input type="email" class="form-control" id="system-sender-email" name="sender_email" 
+                                       value="{{ system_config.sender_email }}" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="system-email-signature" class="form-label">Email Signature</label>
+                        <textarea class="form-control" id="system-email-signature" name="email_signature" rows="3">{{ system_config.email_signature or '' }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveSystemConfigBtn">
+                        <i class="bi bi-check-circle me-1"></i>Save Configuration
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Handle system configuration form submission
+document.getElementById('editSystemConfigForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const saveBtn = document.getElementById('saveSystemConfigBtn');
+    const originalText = saveBtn.innerHTML;
+    
+    // Show loading state
+    saveBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Saving...';
+    saveBtn.disabled = true;
+    
+    // Get form data
+    const formData = new FormData(this);
+    
+    // Submit via fetch
+    fetch('{{ url_for("admin_system_email_config") }}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => {
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+            return response.json();
+        } else {
+            // If not JSON, it's probably an HTML error page
+            throw new Error('Server returned HTML instead of JSON. Status: ' + response.status);
+        }
+    })
+    .then(data => {
+        if (data.success) {
+            // Show success message
+            showAlert('System email configuration updated successfully!', 'success');
+            // Close modal
+            bootstrap.Modal.getInstance(document.getElementById('editSystemConfigModal')).hide();
+            // Reload page to show updated configuration
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        } else {
+            // Show error message
+            showAlert('Failed to update configuration: ' + (data.message || 'Unknown error'), 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error updating system configuration:', error);
+        showAlert('Failed to update configuration: ' + error.message, 'danger');
+    })
+    .finally(() => {
+        // Reset button state
+        saveBtn.innerHTML = originalText;
+        saveBtn.disabled = false;
+    });
+});
+
+function showAlert(message, type) {
+    // Remove existing alerts
+    const existingAlerts = document.querySelectorAll('.alert-dismissible');
+    existingAlerts.forEach(alert => alert.remove());
+    
+    // Create new alert
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    // Insert at top of main content
+    const mainContent = document.querySelector('.row');
+    mainContent.insertBefore(alertDiv, mainContent.firstChild);
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.remove();
+        }
+    }, 5000);
+}
+</script>
+{% endif %}
+
+{% endblock %} 

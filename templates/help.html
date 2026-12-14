@@ -1,0 +1,640 @@
+{% extends "base.html" %}
+
+{% block title %}帮助中心 - TPC Docs-Sign System{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='vendor/font-awesome/6.0.0/css/all.min.css') }}" rel="stylesheet">
+<style>
+        .help-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .help-header {
+            background: var(--primary-color);
+            color: white;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            border-radius: 0;
+            position: relative;
+        }
+        
+        .help-header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .help-header .lead {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 0;
+        }
+        
+        .help-lang-switcher {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+        
+        .help-lang-switcher .btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 6px 12px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+        
+        .help-lang-switcher .btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        
+        .help-sidebar {
+            position: sticky;
+            top: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            height: fit-content;
+        }
+        
+        .help-content {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        
+        .help-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .help-nav li {
+            margin-bottom: 8px;
+        }
+        
+        .help-nav a {
+            display: block;
+            padding: 10px 15px;
+            color: #495057;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .help-nav a:hover,
+        .help-nav a.active {
+            background-color: #f0f2f5;
+            color: #34495e;
+            font-weight: 500;
+        }
+        
+        .help-section {
+            margin-bottom: 40px;
+            padding-bottom: 30px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .help-section:last-child {
+            border-bottom: none;
+        }
+        
+        .help-section h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f2f5;
+        }
+        
+        .help-section h3 {
+            color: #495057;
+            margin-top: 25px;
+            margin-bottom: 15px;
+        }
+        
+        .help-section h4 {
+            color: #6c757d;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        
+        .step-box {
+            background: #f8f9fa;
+            border-left: 4px solid #34495e;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .tip-box {
+            background: #e8f5e8;
+            border-left: 4px solid #1abc9c;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .warning-box {
+            background: #f8d7da;
+            border-left: 4px solid #dc3545;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        
+        .feature-comparison {
+            overflow-x: auto;
+        }
+        
+        .feature-comparison table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        
+        .feature-comparison th,
+        .feature-comparison td {
+            border: 1px solid #dee2e6;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        .feature-comparison th {
+            background-color: #f0f2f5;
+            color: #34495e;
+            font-weight: 600;
+        }
+        
+        .mobile-guide {
+            background: #e7f0f7;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .icon-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .icon-list li {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .icon-list i {
+            margin-right: 10px;
+            width: 20px;
+            color: #34495e;
+        }
+        
+        @media (max-width: 768px) {
+            .help-sidebar {
+                position: static;
+                margin-bottom: 20px;
+            }
+            
+            .help-nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .help-nav li {
+                margin-bottom: 0;
+            }
+            
+            .help-nav a {
+                padding: 8px 12px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="help-container">
+        <div class="help-header text-center">
+            <div class="help-lang-switcher">
+                <a href="/help/en" class="btn btn-sm">
+                    <i class="fas fa-globe me-1"></i>EN
+                </a>
+            </div>
+            <h1><i class="fas fa-question-circle me-3"></i>TPC Docs-Sign 帮助中心</h1>
+            <p class="lead">完整的电子签名流程指引</p>
+        </div>
+        
+        <div class="row">
+            <div class="col-lg-3">
+                <div class="help-sidebar">
+                    <h5><i class="fas fa-list me-2"></i>帮助目录</h5>
+                    <ul class="help-nav">
+                        <li><a href="#overview">系统概述</a></li>
+                        <li><a href="#upload">文件上传</a></li>
+                        <li><a href="#define-areas">划定签名区域</a></li>
+                        <li><a href="#signature-types">签名类型选择</a></li>
+                        <li><a href="#signer-setup">设置签名人</a></li>
+                        <li><a href="#email-process">邮件流程</a></li>
+                        <li><a href="#mobile-signing">手机端签名</a></li>
+                        <li><a href="#troubleshooting">常见问题</a></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="col-lg-9">
+                <div class="help-content">
+                    <!-- 系统概述 -->
+                    <section id="overview" class="help-section">
+                        <h2><i class="fas fa-info-circle me-2"></i>系统概述</h2>
+                        <p>TPC Docs-Sign 是一款专业的电子签名系统，支持单人签名、多人会签、顺序签名、分发签名等多种签署方式，提供从文档上传到签署完成的全流程管理。</p>
+                        
+                        <div class="step-box">
+                            <h4><i class="fas fa-route me-2"></i>基础流程</h4>
+                            <ol>
+                                <li>上传 PDF 文档</li>
+                                <li>划定并命名签名区域</li>
+                                <li>选择签名类型</li>
+                                <li>设置签名人信息</li>
+                                <li>发送签名邀请邮件</li>
+                                <li>签名人完成签名</li>
+                                <li>下载已签署文档</li>
+                            </ol>
+                        </div>
+                    </section>
+                    
+                    <!-- 文件上传 -->
+                    <section id="upload" class="help-section">
+                        <h2><i class="fas fa-upload me-2"></i>文件上传</h2>
+                        
+                        <h3>支持的文件格式</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-file-pdf"></i>仅支持PDF文档</li>
+                        </ul>
+                        
+                        <div class="tip-box">
+                            <h4><i class="fas fa-lightbulb me-2"></i>上传要求</h4>
+                            <ul>
+                                <li>出于安全和签名质量考虑，仅接受PDF文档</li>
+                                <li>确保文档清晰度足够，便于划定签名区域</li>
+                                <li>文件大小建议不超过10MB</li>
+                                <li>避免使用加密或受保护的PDF文件</li>
+                            </ul>
+                        </div>
+                        
+                        <h3>上传步骤</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li>点击"上传文档"按钮</li>
+                                <li>选择要签名的文件</li>
+                                <li>等待文件上传完成</li>
+                                <li>确认文档预览正确</li>
+                                <li>点击"下一步"进入区域划定</li>
+                            </ol>
+                        </div>
+                    </section>
+                    
+                    <!-- 划定签名区域 -->
+                    <section id="define-areas" class="help-section">
+                        <h2><i class="fas fa-draw-polygon me-2"></i>划定签名区域</h2>
+                        
+                        <h3>区域划定操作</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>选择页面：</strong>使用页面导航选择要划定区域的页面</li>
+                                <li><strong>划定区域：</strong>在文档上拖拽鼠标划定签名区域</li>
+                                <li><strong>命名区域：</strong>为每个区域输入有意义的名称</li>
+                                <li><strong>调整位置：</strong>拖拽调整区域位置和大小</li>
+                                <li><strong>删除区域：</strong>点击区域右上角的删除按钮</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>区域管理</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-edit"></i>双击区域名称可以修改</li>
+                            <li><i class="fas fa-arrows-alt"></i>拖拽区域边缘可以调整大小</li>
+                            <li><i class="fas fa-hand-paper"></i>拖拽区域中心可以移动位置</li>
+                            <li><i class="fas fa-trash"></i>点击删除按钮移除区域</li>
+                        </ul>
+                        
+                        <div class="tip-box">
+                            <h4><i class="fas fa-lightbulb me-2"></i>区域划定技巧</h4>
+                            <ul>
+                                <li>为每个签名人划定独立的签名区域</li>
+                                <li>区域名称要清晰明确，如"甲方签名"、"乙方签名"</li>
+                                <li>确保区域大小足够容纳手写签名</li>
+                                <li>避免区域重叠</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- 签名类型选择 -->
+                    <section id="signature-types" class="help-section">
+                        <h2><i class="fas fa-signature me-2"></i>签名类型选择</h2>
+                        
+                        <p>系统支持四种不同的签名类型，每种类型适用于不同的业务场景：</p>
+                        
+                        <div class="feature-comparison">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>签名类型</th>
+                                        <th>适用场景</th>
+                                        <th>特点</th>
+                                        <th>签名顺序</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>单人签名</strong></td>
+                                        <td>个人文档、简单合同</td>
+                                        <td>只需一人签名</td>
+                                        <td>无顺序要求</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>多人会签</strong></td>
+                                        <td>多方合同、合作协议</td>
+                                        <td>多人同时签名，无顺序限制</td>
+                                        <td>可同时进行</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>顺序签名</strong></td>
+                                        <td>审批流程、层级签名</td>
+                                        <td>按设定顺序依次签名</td>
+                                        <td>必须按顺序</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>分发签名</strong></td>
+                                        <td>批量签名、通知类文档</td>
+                                        <td>向多人发送，各自独立签名</td>
+                                        <td>独立进行</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <h3>各类型详细说明</h3>
+                        
+                        <h4>1. 单人签名</h4>
+                        <div class="step-box">
+                            <p><strong>适用场景：</strong>个人声明、简单确认、单方合同</p>
+                            <p><strong>特点：</strong>流程简单，只需一个签名人完成签名即可</p>
+                            <p><strong>设置：</strong>只需设置一个签名人的姓名和邮箱</p>
+                        </div>
+                        
+                        <h4>2. 多人会签</h4>
+                        <div class="step-box">
+                            <p><strong>适用场景：</strong>多方合同、合作协议、联合声明</p>
+                            <p><strong>特点：</strong>所有签名人可以同时进行签名，无顺序限制</p>
+                            <p><strong>设置：</strong>设置多个签名人，每个签名人分配对应的签名区域</p>
+                        </div>
+                        
+                        <h4>3. 顺序签名</h4>
+                        <div class="step-box">
+                            <p><strong>适用场景：</strong>审批流程、层级签名、需要按顺序确认的文档</p>
+                            <p><strong>特点：</strong>必须按照设定的顺序依次签名，前一人完成签名后，下一人才能收到邮件</p>
+                            <p><strong>设置：</strong>设置多个签名人并指定签名顺序，为每个签名人分配签名区域</p>
+                        </div>
+                        
+                        <h4>4. 分发签名</h4>
+                        <div class="step-box">
+                            <p><strong>适用场景：</strong>通知类文档、批量确认、独立签名需求</p>
+                            <p><strong>特点：</strong>向多个签名人发送相同的文档，各自独立完成签名</p>
+                            <p><strong>设置：</strong>设置多个签名人，每个签名人都会收到完整的文档副本</p>
+                        </div>
+                    </section>
+                    
+                    <!-- 设置签名人 -->
+                    <section id="signer-setup" class="help-section">
+                        <h2><i class="fas fa-users me-2"></i>设置签名人</h2>
+                        
+                        <h3>签名人信息设置</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>姓名：</strong>输入签名人的真实姓名</li>
+                                <li><strong>邮箱：</strong>输入有效的邮箱地址（用于接收签名邀请）</li>
+                                <li><strong>签名区域：</strong>为每个签名人分配对应的签名区域</li>
+                                <li><strong>签名顺序：</strong>（仅顺序签名）设置签名顺序</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>区域分配（多人签名）</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-check-square"></i>使用复选框为签名人选择签名区域</li>
+                            <li><i class="fas fa-exclamation-triangle"></i>确保所有区域都已分配给签名人</li>
+                            <li><i class="fas fa-ban"></i>避免将同一区域分配给多个签名人</li>
+                            <li><i class="fas fa-list"></i>实时查看区域分配状态</li>
+                        </ul>
+                        
+                        <div class="warning-box">
+                            <h4><i class="fas fa-exclamation-triangle me-2"></i>注意事项</h4>
+                            <ul>
+                                <li>确保邮箱地址正确，签名邀请将发送到此邮箱</li>
+                                <li>每个签名人必须至少分配一个签名区域</li>
+                                <li>顺序签名中，签名顺序不可更改</li>
+                                <li>避免重复点击提交按钮，防止创建重复记录</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- 邮件流程 -->
+                    <section id="email-process" class="help-section">
+                        <h2><i class="fas fa-envelope me-2"></i>邮件流程</h2>
+                        
+                        <h3>邮件发送</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li>完成签名人设置后，系统自动发送签名邀请邮件</li>
+                                <li>每个签名人都会收到包含签名链接的邮件</li>
+                                <li>邮件包含文档信息和签名说明</li>
+                                <li>签名链接具有唯一性，只能使用一次</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>邮件内容</h3>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-file-alt"></i>文档名称和基本信息</li>
+                            <li><i class="fas fa-link"></i>唯一的签名链接</li>
+                            <li><i class="fas fa-user"></i>签名人姓名和角色</li>
+                            <li><i class="fas fa-clock"></i>签名截止时间（如有设置）</li>
+                        </ul>
+                        
+                        <div class="tip-box">
+                            <h4><i class="fas fa-lightbulb me-2"></i>邮件安全</h4>
+                            <ul>
+                                <li>每个签名链接都是唯一的，防止重复使用</li>
+                                <li>链接包含安全令牌，确保签名人身份验证</li>
+                                <li>签名完成后，链接将失效</li>
+                                <li>建议签名人在安全环境下打开链接</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- 手机端签名 -->
+                    <section id="mobile-signing" class="help-section">
+                        <h2><i class="fas fa-mobile-alt me-2"></i>手机端签名</h2>
+                        
+                        <div class="mobile-guide">
+                            <h3><i class="fas fa-mobile-alt me-2"></i>推荐使用手机端</h3>
+                            <p>为了获得最佳的签名体验，我们强烈推荐在手机端打开邮件链接进行签名操作。</p>
+                        </div>
+                        
+                        <h3>手机端签名步骤</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>打开邮件：</strong>在手机上打开收到的签名邀请邮件</li>
+                                <li><strong>点击链接：</strong>点击邮件中的签名链接</li>
+                                <li><strong>查看文档：</strong>确认文档内容和签名区域</li>
+                                <li><strong>开始签名：</strong>点击签名区域开始手写签名</li>
+                                <li><strong>完成签名：</strong>确认签名无误后提交</li>
+                            </ol>
+                        </div>
+                        
+                        <h3>手写签名操作</h3>
+                        <h4>开始签名</h4>
+                        <ul class="icon-list">
+                            <li><i class="fas fa-hand-paper"></i>点击签名区域进入签名模式</li>
+                            <li><i class="fas fa-pen"></i>使用手指或触控笔在屏幕上书写</li>
+                            <li><i class="fas fa-undo"></i>可以撤销上一步操作</li>
+                            <li><i class="fas fa-redo"></i>可以重做被撤销的操作</li>
+                            <li><i class="fas fa-eraser"></i>可以清除整个签名重新开始</li>
+                        </ul>
+                        
+                        <h4>签名技巧</h4>
+                        <div class="tip-box">
+                            <ul>
+                                <li>保持手指或触控笔稳定，避免抖动</li>
+                                <li>签名大小要适中，不要超出签名区域</li>
+                                <li>可以多次调整，直到满意为止</li>
+                                <li>确保签名清晰可辨</li>
+                            </ul>
+                        </div>
+                        
+                        <h3>提交签名</h3>
+                        <div class="step-box">
+                            <ol>
+                                <li><strong>确认签名：</strong>检查签名是否满意</li>
+                                <li><strong>点击提交：</strong>点击"确认签名"按钮</li>
+                                <li><strong>等待处理：</strong>系统处理签名数据</li>
+                                <li><strong>完成提示：</strong>显示签名完成页面</li>
+                                <li><strong>关闭窗口：</strong>可以关闭浏览器窗口</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="warning-box">
+                            <h4><i class="fas fa-exclamation-triangle me-2"></i>重要提醒</h4>
+                            <ul>
+                                <li>签名提交后无法修改，请仔细确认</li>
+                                <li>避免重复点击提交按钮</li>
+                                <li>确保网络连接稳定</li>
+                                <li>签名完成后请勿重复访问链接</li>
+                            </ul>
+                        </div>
+                    </section>
+                    
+                    <!-- 常见问题 -->
+                    <section id="troubleshooting" class="help-section">
+                        <h2><i class="fas fa-question-circle me-2"></i>常见问题</h2>
+                        
+                        <h3>文件上传问题</h3>
+                        <div class="step-box">
+                            <h4>Q: 支持哪些文件格式？</h4>
+                            <p>A: 出于安全和签名质量考虑，仅支持PDF文档格式。</p>
+                            
+                            <h4>Q: 文件上传失败怎么办？</h4>
+                            <p>A: 请检查文件大小是否超过10MB，文件是否损坏，网络连接是否稳定。</p>
+                        </div>
+                        
+                        <h3>签名区域问题</h3>
+                        <div class="step-box">
+                            <h4>Q: 如何调整签名区域位置？</h4>
+                            <p>A: 可以拖拽区域中心移动位置，拖拽区域边缘调整大小。</p>
+                            
+                            <h4>Q: 可以删除签名区域吗？</h4>
+                            <p>A: 可以，点击区域右上角的删除按钮即可移除区域。</p>
+                        </div>
+                        
+                        <h3>签名人设置问题</h3>
+                        <div class="step-box">
+                            <h4>Q: 邮箱地址错误怎么办？</h4>
+                            <p>A: 如果还未发送邮件，可以返回修改邮箱地址。如果已发送，需要重新创建签名会话。</p>
+                            
+                            <h4>Q: 可以修改签名顺序吗？</h4>
+                            <p>A: 顺序签名中，签名顺序一旦设定不可更改。如需修改，需要重新创建签名会话。</p>
+                        </div>
+                        
+                        <h3>签名操作问题</h3>
+                        <div class="step-box">
+                            <h4>Q: 签名链接打不开怎么办？</h4>
+                            <p>A: 请检查网络连接，尝试刷新页面，或联系文档发起人重新发送邮件。</p>
+                            
+                            <h4>Q: 签名提交失败怎么办？</h4>
+                            <p>A: 请检查网络连接，确保签名区域已填写，避免重复提交。</p>
+                        </div>
+                        
+                        <h3>技术问题</h3>
+                        <div class="step-box">
+                            <h4>Q: 推荐使用什么浏览器？</h4>
+                            <p>A: 推荐使用Chrome、Safari、Edge等现代浏览器，确保JavaScript已启用。</p>
+                            
+                            <h4>Q: 手机端签名体验如何？</h4>
+                            <p>A: 手机端提供最佳的手写签名体验，支持触控操作，推荐使用手机进行签名。</p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+        // 平滑滚动到锚点
+        document.querySelectorAll('.help-nav a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href').substring(1);
+                const targetElement = document.getElementById(targetId);
+                
+                if (targetElement) {
+                    targetElement.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                    
+                    // 更新活动状态
+                    document.querySelectorAll('.help-nav a').forEach(a => a.classList.remove('active'));
+                    this.classList.add('active');
+                }
+            });
+        });
+        
+        // 监听滚动，更新活动状态
+        window.addEventListener('scroll', function() {
+            const sections = document.querySelectorAll('.help-section');
+            const navLinks = document.querySelectorAll('.help-nav a');
+            
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if (window.pageYOffset >= sectionTop - 200) {
+                    current = section.getAttribute('id');
+                }
+            });
+            
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === '#' + current) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    </script>
+{% endblock %}

@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="{{ 'zh-CN' if get_lang() == 'zh' else 'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Docs-Sign System{% endblock %}</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+    <link rel="shortcut icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+    
+    <!-- Bootstrap CSS (local) -->
+    <link id="bootstrap-css" href="{{ url_for('static', filename='vendor/bootstrap/5.3.0/css/bootstrap.min.css') }}" rel="stylesheet">
+    <!-- Bootstrap Icons (local) -->
+    <link id="bootstrap-icons" href="{{ url_for('static', filename='vendor/bootstrap-icons/1.10.0/font/bootstrap-icons.css') }}" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #34495e;
+            --secondary-color: #e74c3c;
+            --neutral-color: #6c757d;
+            --light-bg: #f8f9fa;
+            --text-color: #2c3e50;
+            --border-color: #dee2e6;
+        }
+        
+        html, body {
+            height: 100%;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            background-color: var(--light-bg);
+            color: var(--text-color);
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .navbar {
+            background: var(--primary-color) !important;
+            border: none;
+            flex-wrap: nowrap;
+        }
+        
+        .navbar-brand {
+            font-weight: 600;
+            color: #ffffff !important;
+            font-size: 18px;
+            letter-spacing: -0.5px;
+        }
+        
+        .navbar-nav {
+            flex-direction: row;
+        }
+        
+        .navbar-nav .nav-item {
+            white-space: nowrap;
+        }
+        
+        .navbar-nav .nav-link {
+            padding: 0.5rem 0.75rem;
+            color: #ffffff !important;
+            font-weight: 500;
+            transition: background-color 0.2s ease;
+        }
+        
+        .navbar-nav .nav-link:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #ffffff !important;
+        }
+        
+        .navbar-nav .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+        
+        /* 导航栏中的语言切换器样式 */
+        .navbar-nav .lang-btn {
+            color: #ffffff;
+            text-decoration: none;
+            padding: 0.25rem 0.5rem;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+        
+        .navbar-nav .lang-btn:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+        
+        .navbar-nav .lang-btn.active {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+        
+        .navbar-nav .lang-separator {
+            color: rgba(255, 255, 255, 0.5);
+        }
+        
+        .main-content {
+            flex: 1;
+            padding: 20px 0;
+        }
+        
+        /* 自定义容器最大宽度 */
+        .container-custom {
+            max-width: 1600px !important;
+            margin: 0 auto;
+            padding: 0 15px;
+            width: 100%;
+        }
+        
+        @media (min-width: 1200px) {
+            .container-custom {
+                max-width: 1600px;
+            }
+        }
+        
+        .card {
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            box-shadow: none;
+        }
+        
+        .card-header {
+            background: var(--light-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 20px;
+        }
+        
+        .card-header h5 {
+            color: var(--primary-color);
+            font-weight: 600;
+            margin: 0;
+            font-size: 18px;
+        }
+        
+        .card-body {
+            padding: 30px;
+        }
+        
+        .btn-primary {
+            background: var(--primary-color);
+            border: 1px solid var(--primary-color);
+            color: #ffffff;
+            font-weight: 600;
+            padding: 12px 24px;
+            transition: background-color 0.2s ease;
+        }
+        
+        .btn-primary:hover {
+            background: #2c3e50;
+            border-color: #2c3e50;
+            color: #ffffff;
+        }
+        
+        .btn-outline-primary {
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+            background: transparent;
+            font-weight: 600;
+            padding: 12px 24px;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-outline-primary:hover {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: #ffffff;
+        }
+        
+        .btn-outline-secondary {
+            color: var(--neutral-color);
+            border: 1px solid var(--border-color);
+            background: transparent;
+            font-weight: 500;
+            padding: 12px 24px;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-outline-secondary:hover {
+            background: var(--neutral-color);
+            border-color: var(--neutral-color);
+            color: #ffffff;
+        }
+        
+        .btn-outline-danger {
+            color: var(--secondary-color);
+            border: 1px solid var(--secondary-color);
+            background: transparent;
+            font-weight: 500;
+            padding: 8px 16px;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-outline-danger:hover {
+            background: var(--secondary-color);
+            border-color: var(--secondary-color);
+            color: #ffffff;
+        }
+        
+        .form-control {
+            border: 1px solid var(--border-color);
+            border-radius: 0;
+            padding: 12px 16px;
+            font-size: 14px;
+            transition: border-color 0.2s ease;
+        }
+        
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(52, 73, 94, 0.1);
+        }
+        
+        .form-label {
+            color: var(--text-color);
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .alert {
+            border: none;
+            border-left: 4px solid;
+            border-radius: 0;
+            padding: 20px;
+        }
+        
+        .alert-info {
+            background: #e7f3ff;
+            border-left-color: var(--primary-color);
+            color: var(--text-color);
+        }
+        
+        .alert-success {
+            background: #e8f5e8;
+            border-left-color: #28a745;
+            color: var(--text-color);
+        }
+        
+        .alert-warning {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            color: var(--text-color);
+        }
+        
+        .alert-danger {
+            background: #f8d7da;
+            border-left-color: var(--secondary-color);
+            color: var(--text-color);
+        }
+        
+        .table {
+            border: 1px solid var(--border-color);
+        }
+        
+        .table th {
+            background: var(--light-bg);
+            border-bottom: 2px solid var(--border-color);
+            color: var(--primary-color);
+            font-weight: 600;
+            padding: 16px;
+        }
+        
+        .table td {
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px;
+        }
+        
+        .dropdown-menu {
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border-radius: 0;
+        }
+        
+        .dropdown-item {
+            padding: 12px 20px;
+            color: var(--text-color);
+            transition: background-color 0.2s ease;
+        }
+        
+        .dropdown-item:hover {
+            background: var(--light-bg);
+            color: var(--text-color);
+        }
+        
+        .dropdown-divider {
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .text-muted {
+            color: var(--neutral-color) !important;
+        }
+        
+        .text-primary {
+            color: var(--primary-color) !important;
+        }
+        
+        .text-danger {
+            color: var(--secondary-color) !important;
+        }
+        
+        .badge {
+            font-weight: 500;
+            padding: 6px 12px;
+        }
+        
+        .badge-primary {
+            background: var(--primary-color);
+        }
+        
+        .badge-danger {
+            background: var(--secondary-color);
+        }
+        
+        .badge-success {
+            background: #28a745;
+        }
+        
+        .badge-warning {
+            background: #ffc107;
+            color: var(--text-color);
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .container-custom {
+                padding: 0 10px;
+            }
+            
+            .card-body {
+                padding: 20px;
+            }
+            
+            .btn {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+            
+            .navbar-nav .nav-link {
+                padding: 0.4rem 0.6rem;
+                font-size: 14px;
+            }
+            
+            .navbar-brand {
+                font-size: 16px;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .main-content {
+                padding: 10px 0;
+            }
+            
+            .card-body {
+                padding: 15px;
+            }
+            
+            .btn {
+                padding: 8px 16px;
+                font-size: 13px;
+            }
+            
+            .form-control {
+                padding: 10px 12px;
+                font-size: 13px;
+            }
+        }
+        
+        .footer {
+            background-color: var(--primary-color);
+            color: #ffffff;
+            text-align: center;
+            padding: 20px 0;
+            border-top: none;
+            flex-shrink: 0;
+        }
+        
+        .language-switcher {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        
+        .language-switcher .lang-btn {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 14px;
+            color: #333;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        
+        .language-switcher .lang-btn:hover {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        
+        .language-switcher .lang-separator {
+            margin: 0 5px;
+            color: #666;
+        }
+        
+        .captcha-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .captcha-image {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 120px;
+            height: 40px;
+            object-fit: contain;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+            background-color: white;
+        }
+        
+        .captcha-refresh {
+            color: #007bff;
+            cursor: pointer;
+            font-size: 18px;
+            min-width: 20px;
+            min-height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .captcha-refresh:hover {
+            color: #0056b3;
+            transform: rotate(90deg);
+            transition: transform 0.3s ease;
+        }
+        
+        .captcha-size-toggle {
+            color: #28a745;
+            cursor: pointer;
+            font-size: 16px;
+            min-width: 20px;
+            min-height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 5px;
+        }
+        
+        .captcha-size-toggle:hover {
+            color: #1e7e34;
+            transform: scale(1.1);
+            transition: transform 0.3s ease;
+        }
+        
+        /* 大尺寸验证码样式 */
+        .captcha-image.large {
+            width: 160px;
+            height: 60px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 10px 0;
+            }
+            
+            .container {
+                padding: 0 15px;
+            }
+        }
+
+        /* 修改导航栏背景色为柔和的蓝灰色 */
+        .navbar {
+            background: linear-gradient(to right, #2c3e50, #34495e) !important;
+            padding: 10px 0;
+        }
+
+        /* 导航栏文字颜色 */
+        .navbar .navbar-brand,
+        .navbar .nav-link,
+        .navbar .lang-btn {
+            color: #ecf0f1 !important;
+        }
+
+        .navbar .nav-link:hover,
+        .navbar .lang-btn:hover {
+            color: #1abc9c !important;
+        }
+
+        .navbar .lang-btn.active {
+            background-color: #1abc9c;
+            color: white !important;
+        }
+
+        /* 语言切换器按钮样式优化 */
+        .lang-btn {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 4px 10px;
+            border-radius: 20px;
+            text-decoration: none;
+            margin: 0 3px;
+            transition: all 0.3s ease;
+        }
+
+        .lang-btn:hover {
+            background-color: #1abc9c;
+            color: white !important;
+        }
+
+         /* 导航栏布局调整 */
+         .navbar .container-custom {
+             display: flex;
+             align-items: center;
+             justify-content: space-between;
+             max-width: 1600px !important;
+             width: 100%;
+         }
+
+         /* 左侧品牌区域 */
+         .navbar-brand {
+             flex-shrink: 0;
+         }
+
+         /* 中间导航菜单 */
+         .navbar-nav:not(.ms-auto) {
+             flex-grow: 0;
+             margin-left: 2rem;
+         }
+
+         /* 右侧用户信息 */
+         .navbar-nav.ms-auto {
+             flex-grow: 0;
+             margin-left: auto;
+         }
+
+         /* 响应式处理 */
+         @media (max-width: 992px) {
+             .navbar .container-custom {
+                 flex-direction: column;
+                 align-items: stretch;
+             }
+             
+             .navbar-nav:not(.ms-auto) {
+                 margin-left: 0;
+             }
+         }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <!-- 导航栏 -->
+    {% if current_user.is_authenticated %}
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-custom">
+            <!-- 左侧 Logo 和标题 - 贴边 -->
+            <a class="navbar-brand d-flex align-items-center" href="{{ url_for('dashboard') }}">
+                <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" height="32" class="me-2">
+                Docs-Sign System
+            </a>
+            
+            <!-- 移动端折叠按钮 -->
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <!-- 中间导航菜单 - 紧跟标题 -->
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('dashboard') }}">
+                            <i class="bi bi-house"></i> {{ _('dashboard') }}
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('upload_document') }}">
+                            <i class="bi bi-cloud-upload"></i> {{ _('upload_document') }}
+                        </a>
+                    </li>
+                    {% if current_user.role == 'admin' %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-gear"></i> {{ _('admin_panel') }}
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ url_for('user_management') }}">
+                                <i class="bi bi-people me-2"></i>{{ _('user_management') }}
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('email_settings') }}">
+                                <i class="bi bi-envelope me-2"></i>{{ _('email_settings') }}
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin_sso') }}">
+                                <i class="bi bi-shield-lock me-2"></i>SSO Configuration
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin_graph_api') }}">
+                                <i class="bi bi-microsoft me-2"></i>Graph API Configuration
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin_registration_settings') }}">
+                                <i class="bi bi-person-plus me-2"></i>Registration Settings
+                            </a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+                </ul>
+                
+                <!-- 右侧用户信息 - 贴边 -->
+                <ul class="navbar-nav ms-auto">
+                    <!-- 用户名 -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle"></i> {{ current_user.display_name }}
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ url_for('profile') }}">
+                                <i class="bi bi-person"></i> {{ _('profile') }}
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('my_signatures') }}">
+                                <i class="bi bi-pen"></i> My Signatures
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('change_password') }}">
+                                <i class="bi bi-key"></i> {{ _('change_password') }}
+                            </a></li>
+                            {% if current_user.role == 'admin' %}
+                            <li><a class="dropdown-item" href="{{ url_for('email_settings') }}">
+                                <i class="bi bi-envelope"></i> {{ _('email_settings') }}
+                            </a></li>
+                            {% endif %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('logout') }}">
+                                <i class="bi bi-box-arrow-right"></i> {{ _('logout') }}
+                            </a></li>
+                        </ul>
+                    </li>
+                    <!-- 语言切换器 -->
+                    <li class="nav-item">
+                        <div class="nav-link d-flex align-items-center">
+                            <a href="{{ url_for('switch_language', lang='zh') }}" class="lang-btn {{ 'active' if get_lang() == 'zh' else '' }}">中文</a>
+                            <span class="lang-separator mx-1 text-white-50">|</span>
+                            <a href="{{ url_for('switch_language', lang='en') }}" class="lang-btn {{ 'active' if get_lang() == 'en' else '' }}">EN</a>
+                        </div>
+                    </li>
+                    <!-- 帮助链接 -->
+                    <li class="nav-item">
+                        <a class="nav-link" href="/help/en" title="{{ _('help') }}">
+                            <i class="bi bi-question-circle"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    {% else %}
+    {% block guest_nav %}
+    <!-- 未登录访客顶栏：语言切换（FreeSign / 登录页等） -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-custom d-flex align-items-center justify-content-between">
+            <a class="navbar-brand d-flex align-items-center mb-0" href="{{ url_for('guest_free_sign') }}">
+                <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" height="32" class="me-2">
+                Docs-Sign · FreeSign
+            </a>
+            <ul class="navbar-nav flex-row align-items-center gap-2 mb-0">
+                <li class="nav-item">
+                    <div class="nav-link d-flex align-items-center py-0">
+                        <a href="{{ url_for('switch_language', lang='zh') }}" class="lang-btn {{ 'active' if get_lang() == 'zh' else '' }}">中文</a>
+                        <span class="lang-separator mx-1 text-white-50">|</span>
+                        <a href="{{ url_for('switch_language', lang='en') }}" class="lang-btn {{ 'active' if get_lang() == 'en' else '' }}">EN</a>
+                    </div>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{{ url_for('login') }}">
+                        <i class="bi bi-box-arrow-in-right"></i> {{ _('login') }}
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+    {% endblock %}
+    {% endif %}
+
+    <!-- 主要内容区域 -->
+    <div class="main-content">
+        <div class="container-custom">
+            <!-- Flash消息 -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        {% if message and message.strip() %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                            {% if category == 'error' %}
+                                <i class="bi bi-exclamation-triangle"></i>
+                            {% elif category == 'success' %}
+                                <i class="bi bi-check-circle"></i>
+                            {% elif category == 'info' %}
+                                <i class="bi bi-info-circle"></i>
+                            {% elif category == 'warning' %}
+                                <i class="bi bi-exclamation-circle"></i>
+                            {% endif %}
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <!-- 页面内容 -->
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="footer">
+        <div class="container-custom">
+            <p>&copy; 2025 TPC Docs-Sign System. {{ _('copyright') }}.</p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS (local) -->
+    <script id="bootstrap-js" src="{{ url_for('static', filename='vendor/bootstrap/5.3.0/js/bootstrap.bundle.min.js') }}"></script>
+    
+    <script>
+        // 验证码相关变量
+        let captchaIsLarge = false;
+        
+        // 验证码刷新功能
+        function refreshCaptcha() {
+            const captchaImg = document.getElementById('captcha-image');
+            if (captchaImg) {
+                const url = captchaIsLarge ? '/captcha/large' : '/captcha';
+                
+                // 添加时间戳防止缓存
+                const timestamp = new Date().getTime();
+                const urlWithTimestamp = url + '?t=' + timestamp;
+                
+                fetch(urlWithTimestamp)
+                    .then(response => response.text())
+                    .then(data => {
+                        // 验证码路由返回的是base64格式的data URL
+                        captchaImg.src = data;
+                    })
+                    .catch(error => {
+                        console.error('Captcha refresh failed:', error);
+                        // 如果fetch失败，直接设置src让浏览器重新请求
+                        captchaImg.src = urlWithTimestamp;
+                    });
+            }
+        }
+        
+        // 验证码大小切换功能
+        function toggleCaptchaSize() {
+            const captchaImg = document.getElementById('captcha-image');
+            const toggleBtn = document.querySelector('.captcha-size-toggle');
+            
+            if (captchaImg && toggleBtn) {
+                captchaIsLarge = !captchaIsLarge;
+                
+                if (captchaIsLarge) {
+                    captchaImg.classList.add('large');
+                    toggleBtn.className = 'bi bi-zoom-out captcha-size-toggle';
+                    toggleBtn.title = 'Switch to Small Captcha';
+                } else {
+                    captchaImg.classList.remove('large');
+                    toggleBtn.className = 'bi bi-zoom-in captcha-size-toggle';
+                    toggleBtn.title = 'Switch to Large Captcha';
+                }
+                
+                // 刷新验证码以应用新尺寸
+                refreshCaptcha();
+            }
+        }
+        
+        // 自动隐藏alert
+        setTimeout(function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(function(alert) {
+                const bsAlert = new bootstrap.Alert(alert);
+                setTimeout(() => bsAlert.close(), 5000);
+            });
+        }, 100);
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

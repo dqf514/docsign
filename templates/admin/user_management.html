@@ -1,0 +1,466 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('user_management') }} - Docs-Sign System{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-people me-2"></i>{{ _('user_management') }}
+                    </h5>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal" onclick="openUserModal()">
+                        <i class="bi bi-plus-circle me-2"></i>{{ _('add_user') }}
+                    </button>
+                </div>
+                <div class="card-body">
+                    <!-- 搜索和筛选 -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <input type="text" class="form-control" id="searchInput" placeholder="{{ _('search_users') }}" onkeyup="filterUsers()">
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-select" id="roleFilter" onchange="filterUsers()">
+                                <option value="">{{ _('all_roles') }}</option>
+                                <option value="user">{{ _('user') }}</option>
+                                <option value="admin">{{ _('admin') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-select" id="statusFilter" onchange="filterUsers()">
+                                <option value="">{{ _('all_status') }}</option>
+                                <option value="active">{{ _('active') }}</option>
+                                <option value="inactive">{{ _('inactive') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+                                <i class="bi bi-arrow-clockwise me-1"></i>{{ _('reset') }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 用户列表 -->
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="usersTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>{{ _('username') }}</th>
+                                    <th>{{ _('display_name') }}</th>
+                                    <th>{{ _('email') }}</th>
+                                    <th>{{ _('role') }}</th>
+                                    <th>{{ _('user_type') }}</th>
+                                    <th>{{ _('language') }}</th>
+                                    <th>{{ _('status') }}</th>
+                                    <th>{{ _('last_login') }}</th>
+                                    <th>{{ _('created_at') }}</th>
+                                    <th>{{ _('actions') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in users %}
+                                <tr data-username="{{ user.username }}" data-role="{{ user.role }}" data-status="{{ 'active' if user.is_active else 'inactive' }}">
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <i class="bi bi-person-circle me-2"></i>
+                                            {{ user.username }}
+                                        </div>
+                                    </td>
+                                    <td>{{ user.display_name }}</td>
+                                    <td>{{ user.email }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'danger' if user.role == 'admin' else 'primary' }}">
+                                            {{ _('admin') if user.role == 'admin' else _('user') }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ 'info' if user.user_type == 'sso' else 'secondary' }}">
+                                            {{ _('sso_user') if user.user_type == 'sso' else _('local_user') }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark">
+                                            {{ 'English' if user.language == 'en' else 'Chinese' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if user.is_active else 'danger' }}">
+                                            {{ _('active') if user.is_active else _('inactive') }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if user.last_login %}
+                                            {{ user.last_login.strftime('%Y-%m-%d %H:%M') }}
+                                        {% else %}
+                                            <span class="text-muted">{{ _('never') }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                                    onclick="editUser({{ user.id }})" title="{{ _('edit') }}">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-{{ 'danger' if user.is_active else 'success' }}" 
+                                                    onclick="toggleUserStatus({{ user.id }}, {{ user.is_active|lower }})" 
+                                                    title="{{ _('deactivate') if user.is_active else _('activate') }}">
+                                                <i class="bi bi-{{ 'x-circle' if user.is_active else 'check-circle' }}"></i>
+                                            </button>
+                                            {% if user.id != current_user.id %}
+                                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                                    onclick="deleteUser({{ user.id }}, '{{ user.username }}')" title="{{ _('delete') }}">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分页 -->
+                    <nav aria-label="User pagination">
+                        <ul class="pagination justify-content-center">
+                            {% if pagination.has_prev %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('user_management', page=pagination.prev_num) }}">{{ _('previous') }}</a>
+                                </li>
+                            {% endif %}
+                            
+                            {% for page_num in pagination.iter_pages() %}
+                                {% if page_num %}
+                                    {% if page_num != pagination.page %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="{{ url_for('user_management', page=page_num) }}">{{ page_num }}</a>
+                                        </li>
+                                    {% else %}
+                                        <li class="page-item active">
+                                            <span class="page-link">{{ page_num }}</span>
+                                        </li>
+                                    {% endif %}
+                                {% else %}
+                                    <li class="page-item disabled">
+                                        <span class="page-link">...</span>
+                                    </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if pagination.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('user_management', page=pagination.next_num) }}">{{ _('next') }}</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 用户编辑Modal -->
+<div class="modal fade" id="userModal" tabindex="-1" aria-labelledby="userModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="userModalLabel">{{ _('add_user') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="userForm" method="POST">
+                <div class="modal-body">
+                    <input type="hidden" id="userId" name="user_id">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="username" class="form-label">{{ _('username') }} <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="username" name="username" required>
+                                <div class="invalid-feedback"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="email" class="form-label">{{ _('email') }} <span class="text-danger">*</span></label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                                <div class="invalid-feedback"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="display_name" class="form-label">{{ _('display_name') }} <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="display_name" name="display_name" required>
+                                <div class="invalid-feedback"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="password" class="form-label">{{ _('password') }}</label>
+                                <input type="password" class="form-control" id="password" name="password">
+                                <div class="form-text">{{ _('password_optional_for_edit') }}</div>
+                                <div class="invalid-feedback"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="language" class="form-label">{{ _('language') }}</label>
+                                <select class="form-select" id="language" name="language">
+                                    <option value="zh">Chinese</option>
+                                    <option value="en">English</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="user_type" class="form-label">{{ _('user_type') }}</label>
+                                <select class="form-select" id="user_type" name="user_type">
+                                    <option value="local">{{ _('local_user') }}</option>
+                                    <option value="sso">{{ _('sso_user') }}</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="role" class="form-label">{{ _('role') }}</label>
+                                <select class="form-select" id="role" name="role">
+                                    <option value="user">{{ _('user') }}</option>
+                                    <option value="admin">{{ _('admin') }}</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                            <label class="form-check-label" for="is_active">
+                                {{ _('is_active') }}
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('cancel') }}</button>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">{{ _('save') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 删除确认Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">{{ _('confirm_delete') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>{{ _('delete_user_confirm') }}: <strong id="deleteUserName"></strong></p>
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    {{ _('delete_user_warning') }}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('cancel') }}</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">{{ _('delete') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentUserId = null;
+
+function openUserModal() {
+    currentUserId = null;
+    document.getElementById('userModalLabel').textContent = '{{ _("add_user") }}';
+    document.getElementById('userForm').reset();
+    document.getElementById('userId').value = '';
+    document.getElementById('password').required = true;
+    document.getElementById('submitBtn').textContent = '{{ _("save") }}';
+}
+
+function editUser(userId) {
+    currentUserId = userId;
+    document.getElementById('userModalLabel').textContent = '{{ _("edit_user") }}';
+    document.getElementById('userId').value = userId;
+    document.getElementById('password').required = false;
+    document.getElementById('submitBtn').textContent = '{{ _("update") }}';
+    
+    // 获取用户数据并填充表单
+    fetch(`/admin/users/${userId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const user = data.user;
+                document.getElementById('username').value = user.username;
+                document.getElementById('email').value = user.email;
+                document.getElementById('display_name').value = user.display_name;
+                document.getElementById('language').value = user.language;
+                document.getElementById('user_type').value = user.user_type;
+                document.getElementById('role').value = user.role;
+                document.getElementById('is_active').checked = user.is_active;
+            } else {
+                alert('{{ _("error") }}: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ _("error") }}: ' + error.message);
+        });
+    
+    new bootstrap.Modal(document.getElementById('userModal')).show();
+}
+
+function toggleUserStatus(userId, isActive) {
+    const action = isActive ? 'deactivate' : 'activate';
+    const confirmMsg = isActive ? '{{ _("deactivate_user_confirm") }}' : '{{ _("activate_user_confirm") }}';
+    
+    if (confirm(confirmMsg)) {
+        fetch(`/admin/users/${userId}/toggle-status`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ _("error") }}: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ _("error") }}: ' + error.message);
+        });
+    }
+}
+
+function deleteUser(userId, username) {
+    document.getElementById('deleteUserName').textContent = username;
+    currentUserId = userId;
+    new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+
+document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+    if (currentUserId) {
+        fetch(`/admin/users/${currentUserId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ _("error") }}: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ _("error") }}: ' + error.message);
+        });
+    }
+    bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+});
+
+// 表单提交
+document.getElementById('userForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const url = currentUserId ? `/admin/users/${currentUserId}` : '/admin/users';
+    const method = currentUserId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            // 显示错误信息
+            if (data.errors) {
+                Object.keys(data.errors).forEach(field => {
+                    const input = document.getElementById(field);
+                    const feedback = input.nextElementSibling;
+                    input.classList.add('is-invalid');
+                    feedback.textContent = data.errors[field][0];
+                });
+            } else {
+                alert('{{ _("error") }}: ' + data.message);
+            }
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ _("error") }}: ' + error.message);
+    });
+});
+
+// 搜索和筛选功能
+function filterUsers() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const roleFilter = document.getElementById('roleFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    
+    const rows = document.querySelectorAll('#usersTable tbody tr');
+    
+    rows.forEach(row => {
+        const username = row.dataset.username.toLowerCase();
+        const role = row.dataset.role;
+        const status = row.dataset.status;
+        
+        const matchesSearch = username.includes(searchTerm) || 
+                            row.cells[1].textContent.toLowerCase().includes(searchTerm) ||
+                            row.cells[2].textContent.toLowerCase().includes(searchTerm);
+        const matchesRole = !roleFilter || role === roleFilter;
+        const matchesStatus = !statusFilter || status === statusFilter;
+        
+        if (matchesSearch && matchesRole && matchesStatus) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('roleFilter').value = '';
+    document.getElementById('statusFilter').value = '';
+    filterUsers();
+}
+
+// 清除表单验证状态
+document.querySelectorAll('.form-control').forEach(input => {
+    input.addEventListener('input', function() {
+        this.classList.remove('is-invalid');
+    });
+});
+</script>
+{% endblock %}

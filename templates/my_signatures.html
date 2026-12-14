@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block title %}My Signatures - DocSign{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-pen me-2"></i>My Signatures
+                </h5>
+                <small class="text-muted">Documents I have signed</small>
+            </div>
+            <div class="card-body">
+                {% if signatures %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Document Name</th>
+                                <th>Initiator</th>
+                                <th>Signature Type</th>
+                                <th>Initiated Date</th>
+                                <th>Signed Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for signature in signatures %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <i class="bi bi-file-pdf text-danger me-2"></i>
+                                        <div>
+                                            <div class="fw-medium">{{ signature.document_name }}</div>
+                                            <small class="text-muted">{{ signature.session_name }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div>
+                                        <div class="fw-medium">{{ signature.initiator_name }}</div>
+                                        <small class="text-muted">{{ signature.initiator_email }}</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ signature.type_badge_color }}">
+                                        {{ signature.signature_type_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div>
+                                        <div>{{ signature.initiated_date }}</div>
+                                        <small class="text-muted">{{ signature.initiated_time }}</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div>
+                                        <div>{{ signature.signed_date }}</div>
+                                        <small class="text-muted">{{ signature.signed_time }}</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if signature.session_status == 'completed' %}
+                                        <span class="badge bg-success">Completed</span>
+                                    {% elif signature.session_status == 'in_progress' %}
+                                        <span class="badge bg-warning">In Progress</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ signature.session_status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" 
+                                            onclick="viewMySignature('{{ signature.session_id }}', '{{ signature.area_id }}')"
+                                            title="View my signature">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- 分页 -->
+                {% if pagination %}
+                <nav aria-label="Signatures pagination" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        {% if pagination.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('my_signatures', page=pagination.prev_num) }}">Previous</a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for page_num in pagination.iter_pages() %}
+                            {% if page_num %}
+                                {% if page_num != pagination.page %}
+                                <li class="page-item">
+                                    <a class="page-link" href="{{ url_for('my_signatures', page=page_num) }}">{{ page_num }}</a>
+                                </li>
+                                {% else %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ page_num }}</span>
+                                </li>
+                                {% endif %}
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if pagination.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('my_signatures', page=pagination.next_num) }}">Next</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+                
+                {% else %}
+                <!-- 空状态 -->
+                <div class="text-center py-5">
+                    <i class="bi bi-pen display-1 text-muted"></i>
+                    <h4 class="mt-3 text-muted">No Signatures Found</h4>
+                    <p class="text-muted">You haven't signed any documents yet.</p>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+                        <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 查看我的签名PDF模态框 -->
+<div class="modal fade" id="viewDocumentModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-file-pdf me-2"></i>My Signature Document
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="pdfViewer" style="height: 80vh; width: 100%;">
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Loading PDF document...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="downloadPdfBtn">
+                    <i class="bi bi-download me-1"></i>Download PDF
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function viewMySignature(sessionId, areaId) {
+    const modal = new bootstrap.Modal(document.getElementById('viewDocumentModal'));
+    const pdfViewer = document.getElementById('pdfViewer');
+    const downloadBtn = document.getElementById('downloadPdfBtn');
+    
+    // 重置内容
+    pdfViewer.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center h-100">
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Generating PDF document...</p>
+            </div>
+        </div>
+    `;
+    
+    // 设置下载按钮
+    downloadBtn.onclick = function() {
+        downloadMySignature(sessionId, areaId);
+    };
+    
+    // 显示模态框
+    modal.show();
+    
+    // 生成PDF并显示
+    fetch(`/api/generate_my_signature_pdf/${sessionId}/${areaId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // 使用PDF.js显示PDF
+                const pdfUrl = data.pdf_url;
+                pdfViewer.innerHTML = `
+                    <iframe src="${pdfUrl}" 
+                            style="width: 100%; height: 100%; border: none;"
+                            title="My Signature PDF">
+                    </iframe>
+                `;
+            } else {
+                pdfViewer.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                Failed to generate PDF: ${data.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            pdfViewer.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            Error generating PDF: ${error.message}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+}
+
+function downloadMySignature(sessionId, areaId) {
+    // 创建下载链接
+    const downloadUrl = `/api/download_my_signature/${sessionId}/${areaId}`;
+    
+    // 创建隐藏的下载链接并触发下载
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = `my_signature_${sessionId}_${areaId}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}Create SSO Configuration - {{ _('app_name') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-plus-circle me-2"></i>Create SSO Configuration
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="name" class="form-label">Configuration Name *</label>
+                                    <input type="text" class="form-control" id="name" name="name" 
+                                           placeholder="e.g.: Microsoft 365 SSO" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="provider" class="form-label">SSO Provider *</label>
+                                    <select class="form-select" id="provider" name="provider" required onchange="updateProviderFields()">
+                                        <option value="">Please select provider</option>
+                                        <option value="microsoft365" selected>Microsoft 365</option>
+                                        <option value="google">Google Workspace</option>
+                                        <option value="okta">Okta</option>
+                                        <option value="azure">Azure AD</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="sso_type" class="form-label">Authentication Type *</label>
+                                    <select class="form-select" id="sso_type" name="sso_type" required>
+                                        <option value="saml">SAML 2.0</option>
+                                        <option value="oauth2">OAuth 2.0</option>
+                                        <option value="oidc">OpenID Connect</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="default_role" class="form-label">Default User Role</label>
+                                    <select class="form-select" id="default_role" name="default_role">
+                                        <option value="user" selected>Regular User</option>
+                                        <option value="admin">Administrator</option>
+                                        <option value="manager">Manager</option>
+                                    </select>
+                                    <div class="form-text">Default permission level for SSO login users</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- SAML配置字段 -->
+                        <div id="saml-fields" class="sso-fields">
+                            <h5 class="border-bottom pb-2 mb-3">SAML Configuration</h5>
+                            
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle me-2"></i>
+                                <strong>Microsoft 365 Configuration Instructions:</strong>
+                                <ul class="mb-0 mt-2">
+                                    <li>Login URL: Obtained from Azure AD app registration</li>
+                                    <li>Entity ID: Usually <code>https://sts.windows.net/{tenant-id}/</code></li>
+                                    <li>Certificate: Downloaded from Azure AD app registration's "Certificates & secrets" section</li>
+                                </ul>
+                            </div>
+                            <div class="row">
+                                <div class="col-12">
+                                    <div class="mb-3">
+                                        <label for="saml_login_url" class="form-label">SAML Login URL *</label>
+                                        <input type="url" class="form-control" id="saml_login_url" name="saml_login_url" 
+                                               value="https://login.microsoftonline.com/2311a55c-d508-4e3a-aeb8-47a08b156aa5/saml2"
+                                               placeholder="https://login.microsoftonline.com/...">
+                                        <div class="form-text">SAML login endpoint URL obtained from Azure AD app registration</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="saml_logout_url" class="form-label">SAML Logout URL</label>
+                                        <input type="url" class="form-control" id="saml_logout_url" name="saml_logout_url" 
+                                               placeholder="https://login.microsoftonline.com/...">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="entity_id" class="form-label">Entity ID *</label>
+                                        <input type="text" class="form-control" id="entity_id" name="entity_id" 
+                                               value="https://sts.windows.net/2311a55c-d508-4e3a-aeb8-47a08b156aa5/"
+                                               placeholder="https://sts.windows.net/{tenant-id}/">
+                                        <div class="form-text">Microsoft 365 entity identifier</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-12">
+                                    <div class="mb-3">
+                                        <label for="saml_certificate" class="form-label">SAML Certificate *</label>
+                                        <textarea class="form-control" id="saml_certificate" name="saml_certificate" rows="8" 
+                                                  placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----">-----BEGIN CERTIFICATE-----
+MIIC8DCCAdigAwIBAgIQF78fI+C0C4JEmWdXjRcrWzANBgkqhkiG9w0BAQsFADA0MTIwMAYDVQQD
+EylNaWNyb3NvZnQgQXp1cmUgRmVkZXJhdGVkIFNTTyBDZXJ0aWZpY2F0ZTAeFw0yNTA5MDUwNTEw
+MjBaFw0yODA5MDUwNTEwMjBaMDQxMjAwBgNVBAMTKU1pY3Jvc29mdCBBenVyZSBGZWRlcmF0ZWQg
+U1NPIENlcnRpZmljYXRlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqzUNOvl32XIT
+IHgm/3IxlSNSg+KZMebNM297VDfttmLJ9T5ja3Td4ns8SXFWE0imxYU6LFkhujDSh1t2ZIn8svBs
+nCYboIQpDYDHHyLKdzC6TBKBhSo+HLk4x5EhQWlLyDEpaxeertzfmBR+bY90OOhq/D5HNwBRlYEz
+j4guntz4DLP2wkJ3tGqyhHryDJf34iwuPn0sANIt0gmWVQeaSKDOO4mzcWRPRbVQ5IkfzIJi9Xd3
+LRFUfVaAvU2hSuHG2w3dDYWEmQk/eRADBCihWm1s4McHIuWsxTrCXp4NYX7ErGjA3dX/QF8p5l4h
+03i2Q9NZRGXTeD3UE6VrouSSUQIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQCHqBSO3OoNqoNYAsk1
+bdOJ7ckXPZ6pCsaL9QGeESVmZ8/yI+I6iSXkYUqWtiizCbz+TYjowek5ygeNfPa63xxqdTd9XR9G
+tEFgYXdJPySMPuI4K0/SHeR8JlZ/4IAozLT+q19IUDJ4nhCCcwsNbxkWJfVd6UYNnkX1v3OMoSEs
+bhN8TtJsGm1vzsfiXvcXo59UkgJQ+8nbjXfXrqg6rwIIPFFz6L3SOs+D+SJdMaZ8X9CphT3cQEoW
+4FNiX1fe9oesMpHSFUOmHG1K1y55qtf+N0hwHTuc6xx9mmPODQIlMxe3M6GtRT9vj7lpPwY7MMyC
+U10PtoYs0fzblS9OfZvd
+-----END CERTIFICATE-----</textarea>
+                                        <div class="form-text">X.509 certificate obtained from Azure AD app registration's "Certificates & secrets" section</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- OAuth2 Configuration Fields -->
+                        <div id="oauth2-fields" class="sso-fields" style="display: none;">
+                            <h5 class="border-bottom pb-2 mb-3">OAuth 2.0 Configuration</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="client_id" class="form-label">Client ID</label>
+                                        <input type="text" class="form-control" id="client_id" name="client_id">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="client_secret" class="form-label">Client Secret</label>
+                                        <input type="password" class="form-control" id="client_secret" name="client_secret">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="authorization_url" class="form-label">Authorization URL</label>
+                                        <input type="url" class="form-control" id="authorization_url" name="authorization_url">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="token_url" class="form-label">Token URL</label>
+                                        <input type="url" class="form-control" id="token_url" name="token_url">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-12">
+                                    <div class="mb-3">
+                                        <label for="userinfo_url" class="form-label">User Info URL</label>
+                                        <input type="url" class="form-control" id="userinfo_url" name="userinfo_url">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="mb-3">
+                                    <label for="callback_url" class="form-label">Callback URL</label>
+                                    <input type="url" class="form-control" id="callback_url" name="callback_url" 
+                                           placeholder="https://your-domain.com/auth/sso/callback/provider">
+                                    <div class="form-text">SSO provider callback URL, leave empty to use default value</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3 form-check">
+                                    <input type="checkbox" class="form-check-input" id="auto_create_user" name="auto_create_user" checked>
+                                    <label class="form-check-label" for="auto_create_user">
+                                        Auto Create User
+                                    </label>
+                                    <div class="form-text">Automatically create local user account when SSO user logs in for the first time</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3 form-check">
+                                    <input type="checkbox" class="form-check-input" id="is_enabled" name="is_enabled" checked>
+                                    <label class="form-check-label" for="is_enabled">
+                                        Enable Configuration
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="mb-3 form-check">
+                                    <input type="checkbox" class="form-check-input" id="is_default" name="is_default">
+                                    <label class="form-check-label" for="is_default">
+                                        Set as Default Configuration
+                                    </label>
+                                    <div class="form-text">Set as default SSO configuration, will be prioritized when users log in</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('admin_sso') }}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>Back
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle me-2"></i>Create Configuration
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function updateProviderFields() {
+    const provider = document.getElementById('provider').value;
+    const ssoType = document.getElementById('sso_type').value;
+    
+    // Show corresponding fields based on provider and authentication type
+    if (ssoType === 'saml') {
+        document.getElementById('saml-fields').style.display = 'block';
+        document.getElementById('oauth2-fields').style.display = 'none';
+    } else if (ssoType === 'oauth2') {
+        document.getElementById('saml-fields').style.display = 'none';
+        document.getElementById('oauth2-fields').style.display = 'block';
+    }
+}
+
+// Initialize field display when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    updateProviderFields();
+    
+    // Listen for authentication type changes
+    document.getElementById('sso_type').addEventListener('change', updateProviderFields);
+});
+</script>
+{% endblock %}
+

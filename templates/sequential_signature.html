@@ -1,0 +1,775 @@
+{% extends "base.html" %}
+
+{% block title %}Sequential Signature Setup - {{ session.session_name }}{% endblock %}
+
+{% block content %}
+<style>
+.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.area-checkboxes {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6 !important;
+}
+
+.area-checkboxes .form-check {
+    margin-bottom: 4px;
+    padding-left: 1.5rem;
+}
+
+.area-checkboxes .form-check-input {
+    margin-top: 0.2rem;
+}
+
+.area-checkboxes .form-check-label {
+    font-size: 0.85rem;
+    margin-bottom: 0;
+    cursor: pointer;
+}
+
+.area-checkboxes .form-check-label:hover {
+    color: #0d6efd;
+}
+</style>
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-arrow-right-circle me-2"></i>Sequential Signature Setup
+                </h5>
+                <small class="text-muted">Document: {{ get_filename_without_ext(session.filename) }}</small>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Description:</strong> Sequential signature allows you to set multiple signers to sign in a specified order. After the previous signer completes their signature, the system will automatically notify the next signer.
+                </div>
+                
+                <!-- 区域分配状态显示 -->
+                <div class="alert alert-light border" id="area-status">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <i class="bi bi-check-circle text-success me-2"></i>
+                            <span id="assigned-count">0</span> areas assigned
+                        </div>
+                        <div class="col-md-6">
+                            <i class="bi bi-exclamation-circle text-warning me-2"></i>
+                            <span id="unassigned-count">0</span> areas unassigned
+                        </div>
+                    </div>
+                </div>
+                
+                <form method="POST" id="sequential-form">
+                    {{ form.hidden_tag() }}
+                    
+                    
+                    <!-- 签名区域信息 -->
+                    <div class="mb-4">
+                        <h6 class="mb-3">
+                            <i class="bi bi-geo-alt me-2"></i>{{ _('available_signature_areas') }}
+                        </h6>
+                        <div class="row">
+                            {% for area in areas %}
+                            <div class="col-md-4 mb-2">
+                                <div class="card border-primary">
+                                    <div class="card-body p-2">
+                                        <small class="text-muted">
+                                            <strong>{{ area.label or _('signature_area') }}</strong><br>
+                                            {{ _('page') }}{{ area.page_num + 1 }} | 
+                                            {{ _('position') }}: ({{ area.x|int }}, {{ area.y|int }})
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="text-muted small mt-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            {{ _('assign_area_for_each_signer') }}
+                        </div>
+                    </div>
+                    
+                    <!-- 签名人列表 -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0">
+                                <i class="bi bi-people me-2"></i>Signers List
+                            </h6>
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="addSigner()">
+                                <i class="bi bi-plus-circle me-1"></i>Add Signer
+                            </button>
+                        </div>
+                        
+                        <div id="signers-container">
+                            <!-- 签名人项目将在这里动态添加 -->
+                        </div>
+                        
+                        <div class="text-muted small mt-2">
+                            <i class="bi bi-lightbulb me-1"></i>
+                            Note: Signers will sign in the order specified by the "Order" field from smallest to largest
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('select_signature_type', session_id=session.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>Back
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle me-2"></i>Complete Setup
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.signer-item {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 15px;
+    background-color: #f8f9fa;
+    transition: all 0.3s ease;
+}
+
+.signer-item:hover {
+    border-color: #007bff;
+    box-shadow: 0 2px 8px rgba(0,123,255,0.1);
+}
+
+.signer-item .form-control {
+    border-radius: 6px;
+}
+
+.signer-item .btn-outline-danger {
+    border-radius: 6px;
+}
+
+.order-badge {
+    background: linear-gradient(45deg, #007bff, #0056b3);
+    color: white;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #6c757d;
+}
+
+.empty-state i {
+    font-size: 3rem;
+    margin-bottom: 15px;
+    opacity: 0.5;
+}
+
+/* 用户搜索下拉框样式 */
+.user-search-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.search-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.search-loading i {
+    margin-right: 8px;
+}
+
+.search-results {
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.search-result-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #f8f9fa;
+    transition: background-color 0.2s ease;
+}
+
+.search-result-item:hover {
+    background-color: #f8f9fa;
+}
+
+.search-result-item:last-child {
+    border-bottom: none;
+}
+
+.search-result-name {
+    font-weight: 500;
+    color: #212529;
+    margin-bottom: 2px;
+}
+
+.search-result-email {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+.search-result-phone {
+    font-size: 0.75rem;
+    color: #6c757d;
+    margin-top: 2px;
+}
+
+.search-no-results {
+    padding: 12px;
+    text-align: center;
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.search-error {
+    padding: 12px;
+    text-align: center;
+    color: #dc3545;
+    font-size: 0.875rem;
+}
+</style>
+
+<script>
+let signerCount = 0;
+
+// 将后端传递的 areas 数据转换为 JavaScript 变量
+const areas = [
+    {% for area in areas %}
+    {
+        id: "{{ area.id }}",
+        label: "{{ area.label or '' }}",
+        page_num: {{ area.page_num }},
+        x: {{ area.x }},
+        y: {{ area.y }},
+        width: {{ area.width }},
+        height: {{ area.height }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+function addSigner() {
+    const container = document.getElementById('signers-container');
+    
+    // 生成区域选择复选框
+    const areaCheckboxes = areas.map(area => 
+        `<div class="form-check form-check-sm">
+            <input class="form-check-input" type="checkbox" 
+                   name="signer_areas_${signerCount}" 
+                   value="${area.id}" 
+                   id="area_${signerCount}_${area.id}"
+                   onchange="updateAreaSelection(${signerCount}, '${area.id}')">
+            <label class="form-check-label" for="area_${signerCount}_${area.id}">
+                ${area.label || '{{ _("signature_area") }}'} ({{ _("page") }}${area.page_num + 1})
+            </label>
+        </div>`
+    ).join('');
+    
+    const signerHtml = `
+        <div class="signer-item" id="signer-${signerCount}">
+            <div class="row align-items-center">
+                <div class="col-md-1 text-center">
+                    <div class="order-badge" id="order-badge-${signerCount}">${signerCount + 1}</div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Order</label>
+                    <input type="number" class="form-control form-control-sm" 
+                           name="signer_order_${signerCount}" 
+                           value="${signerCount + 1}" 
+                           min="1" 
+                           onchange="updateOrder(${signerCount})">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Name *</label>
+                    <div class="position-relative">
+                        <input type="text" class="form-control form-control-sm" 
+                               name="signer_name_${signerCount}" 
+                               id="signer_name_${signerCount}"
+                               placeholder="Enter name" required>
+                        <!-- 用户搜索下拉框 -->
+                        <div class="user-search-dropdown" id="userSearchDropdown_${signerCount}" style="display: none;">
+                            <div class="search-loading" id="searchLoading_${signerCount}" style="display: none;">
+                                <i class="bi bi-arrow-clockwise spin"></i>
+                                <span>Searching...</span>
+                            </div>
+                            <div class="search-results" id="searchResults_${signerCount}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Email *</label>
+                    <input type="email" class="form-control form-control-sm" 
+                           name="signer_email_${signerCount}" 
+                           id="signer_email_${signerCount}"
+                           placeholder="Enter email" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Signature Areas *</label>
+                    <div class="area-checkboxes" style="max-height: 120px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 8px;">
+                        ${areaCheckboxes}
+                    </div>
+                    <small class="text-muted">Check the areas to assign</small>
+                </div>
+                <div class="col-md-1 text-center">
+                    <button type="button" class="btn btn-outline-danger btn-sm" 
+                            onclick="removeSigner(${signerCount})" 
+                            title="Remove signer">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', signerHtml);
+    
+    // 初始化用户搜索功能
+    initUserSearch(signerCount);
+    
+    signerCount++;
+    
+    // 如果这是第一个签名人，隐藏空状态
+    if (signerCount === 1) {
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+    }
+}
+
+function removeSigner(index) {
+    const signerItem = document.getElementById(`signer-${index}`);
+    if (signerItem) {
+        signerItem.remove();
+        updateOrderNumbers();
+    }
+}
+
+function updateOrder(index) {
+    const orderInput = document.querySelector(`input[name="signer_order_${index}"]`);
+    const orderBadge = document.getElementById(`order-badge-${index}`);
+    
+    if (orderInput && orderBadge) {
+        orderBadge.textContent = orderInput.value;
+    }
+    
+    updateOrderNumbers();
+}
+
+function updateOrderNumbers() {
+    const signerItems = document.querySelectorAll('.signer-item');
+    signerItems.forEach((item, index) => {
+        const orderBadge = item.querySelector('.order-badge');
+        if (orderBadge) {
+            orderBadge.textContent = index + 1;
+        }
+    });
+}
+
+// 更新区域选择逻辑 - 确保每个区域只能被一个签名人选择
+function updateAreaSelection(signerIndex, areaId) {
+    const checkbox = document.getElementById(`area_${signerIndex}_${areaId}`);
+    const isChecked = checkbox.checked;
+    
+    if (isChecked) {
+        // 如果选中，取消其他签名人对该区域的选择
+        for (let i = 0; i < signerCount; i++) {
+            if (i !== signerIndex) {
+                const otherCheckbox = document.getElementById(`area_${i}_${areaId}`);
+                if (otherCheckbox && otherCheckbox.checked) {
+                    otherCheckbox.checked = false;
+                }
+            }
+        }
+    }
+    
+    updateAreaStatus();
+}
+
+function updateAreaStatus() {
+    const assignedAreas = new Set();
+    const signerItems = document.querySelectorAll('.signer-item');
+    
+    signerItems.forEach((item) => {
+        const areaCheckboxes = item.querySelectorAll('input[name^="signer_areas_"][type="checkbox"]:checked');
+        areaCheckboxes.forEach(checkbox => {
+            assignedAreas.add(checkbox.value);
+        });
+    });
+    
+    const assignedCount = assignedAreas.size;
+    const unassignedCount = areas.length - assignedCount;
+    
+    // 安全地更新计数显示
+    const assignedCountEl = document.getElementById('assigned-count');
+    const unassignedCountEl = document.getElementById('unassigned-count');
+    
+    if (assignedCountEl) {
+        assignedCountEl.textContent = assignedCount;
+    }
+    if (unassignedCountEl) {
+        unassignedCountEl.textContent = unassignedCount;
+    }
+    
+    // 更新状态颜色
+    const statusAlert = document.getElementById('area-status');
+    if (statusAlert) {
+        if (unassignedCount === 0) {
+            statusAlert.className = 'alert alert-success border';
+        } else if (assignedCount > 0) {
+            statusAlert.className = 'alert alert-warning border';
+        } else {
+            statusAlert.className = 'alert alert-light border';
+        }
+    }
+}
+
+// 表单提交验证
+document.getElementById('sequential-form').addEventListener('submit', function(e) {
+    const submitBtn = this.querySelector('button[type="submit"]');
+    
+    // 防止重复提交
+    if (submitBtn.disabled) {
+        e.preventDefault();
+        return;
+    }
+    
+    const signerItems = document.querySelectorAll('.signer-item');
+    
+    if (signerItems.length === 0) {
+        e.preventDefault();
+        alert('Please add at least one signer');
+        return;
+    }
+    
+    // 验证每个签名人的必填字段
+    let hasError = false;
+    let assignedAreas = new Set(); // 用于检查区域重复分配
+    
+    signerItems.forEach((item, index) => {
+        const nameInput = item.querySelector('input[name^="signer_name_"]');
+        const emailInput = item.querySelector('input[name^="signer_email_"]');
+        const areaCheckboxes = item.querySelectorAll('input[name^="signer_areas_"][type="checkbox"]:checked');
+        
+        if (!nameInput.value.trim() || !emailInput.value.trim() || areaCheckboxes.length === 0) {
+            hasError = true;
+        }
+        
+        // 检查区域重复分配
+        areaCheckboxes.forEach(checkbox => {
+            if (assignedAreas.has(checkbox.value)) {
+                hasError = true;
+            } else {
+                assignedAreas.add(checkbox.value);
+            }
+        });
+    });
+    
+    // 检查是否所有区域都被分配
+    const totalAreas = areas.length;
+    if (assignedAreas.size !== totalAreas) {
+        hasError = true;
+    }
+    
+    if (hasError) {
+        e.preventDefault();
+        let errorMessage = '请检查以下问题：\n\n';
+        
+        // 检查基本信息
+        let basicErrors = [];
+        signerItems.forEach((item, index) => {
+            const nameInput = item.querySelector('input[name^="signer_name_"]');
+            const emailInput = item.querySelector('input[name^="signer_email_"]');
+            const areaCheckboxes = item.querySelectorAll('input[name^="signer_areas_"][type="checkbox"]:checked');
+            
+            if (!nameInput.value.trim()) {
+                basicErrors.push(`第${index + 1}个签名人缺少姓名`);
+            }
+            if (!emailInput.value.trim()) {
+                basicErrors.push(`第${index + 1}个签名人缺少邮箱`);
+            }
+            if (areaCheckboxes.length === 0) {
+                basicErrors.push(`第${index + 1}个签名人未选择签名区域`);
+            }
+        });
+        
+        if (basicErrors.length > 0) {
+            errorMessage += '• ' + basicErrors.join('\n• ') + '\n\n';
+        }
+        
+        // 检查区域分配
+        if (assignedAreas.size !== totalAreas) {
+            const unassignedCount = totalAreas - assignedAreas.size;
+            errorMessage += `• 还有 ${unassignedCount} 个签名区域未被分配\n`;
+        }
+        
+        // 检查重复分配
+        let duplicateAreas = [];
+        signerItems.forEach((item, index) => {
+            const areaCheckboxes = item.querySelectorAll('input[name^="signer_areas_"][type="checkbox"]:checked');
+            areaCheckboxes.forEach(checkbox => {
+                if (assignedAreas.has(checkbox.value)) {
+                    const areaLabel = checkbox.nextElementSibling.textContent;
+                    duplicateAreas.push(`第${index + 1}个签名人的"${areaLabel}"`);
+                }
+            });
+        });
+        
+        if (duplicateAreas.length > 0) {
+            errorMessage += `• 以下区域被重复分配：\n  ${duplicateAreas.join('\n  ')}`;
+        }
+        
+        alert(errorMessage);
+        return;
+    }
+    
+    // 禁用提交按钮，防止重复点击
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>Setting up...';
+    
+    // 如果表单验证失败，重新启用按钮
+    setTimeout(() => {
+        if (hasError) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Setup Complete';
+        }
+    }, 100);
+});
+
+// 用户搜索功能类
+class UserSearch {
+    constructor(signerIndex) {
+        this.searchInput = document.getElementById(`signer_name_${signerIndex}`);
+        this.emailInput = document.getElementById(`signer_email_${signerIndex}`);
+        this.dropdown = document.getElementById(`userSearchDropdown_${signerIndex}`);
+        this.loading = document.getElementById(`searchLoading_${signerIndex}`);
+        this.results = document.getElementById(`searchResults_${signerIndex}`);
+        this.searchTimeout = null;
+        this.isSearching = false;
+        this.isAutoFilling = false;
+        
+        this.init();
+    }
+    
+    init() {
+        if (!this.searchInput) return;
+        
+        // 监听输入事件
+        this.searchInput.addEventListener('input', (e) => {
+            this.handleInput(e.target.value);
+        });
+        
+        // 监听焦点事件
+        this.searchInput.addEventListener('focus', () => {
+            if (this.searchInput.value.trim().length >= 2) {
+                this.showDropdown();
+            }
+        });
+        
+        // 点击外部关闭下拉框
+        document.addEventListener('click', (e) => {
+            if (!this.dropdown.contains(e.target) && e.target !== this.searchInput) {
+                this.hideDropdown();
+            }
+        });
+    }
+    
+    handleInput(value) {
+        const query = value.trim();
+        
+        // 如果正在自动填充，不进行搜索
+        if (this.isAutoFilling) {
+            return;
+        }
+        
+        // 清除之前的搜索定时器
+        if (this.searchTimeout) {
+            clearTimeout(this.searchTimeout);
+        }
+        
+        // 如果查询太短，隐藏下拉框
+        if (query.length < 2) {
+            this.hideDropdown();
+            return;
+        }
+        
+        // 延迟搜索，避免频繁请求
+        this.searchTimeout = setTimeout(() => {
+            this.searchUsers(query);
+        }, 300);
+    }
+    
+    async searchUsers(query) {
+        if (this.isSearching) return;
+        
+        this.isSearching = true;
+        this.showLoading();
+        
+        try {
+            const response = await fetch('/api/search_users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ query: query })
+            });
+            
+            if (!response.ok) {
+                throw new Error('Search failed');
+            }
+            
+            const data = await response.json();
+            if (data.success) {
+                this.displayResults(data.users);
+            } else {
+                this.showError(data.message || 'Search failed');
+            }
+            
+        } catch (error) {
+            console.error('User search error:', error);
+            this.showError('Search failed. Please try again.');
+        } finally {
+            this.isSearching = false;
+            this.hideLoading();
+        }
+    }
+    
+    showLoading() {
+        this.loading.style.display = 'flex';
+        this.results.innerHTML = '';
+        this.showDropdown();
+    }
+    
+    hideLoading() {
+        this.loading.style.display = 'none';
+    }
+    
+    showDropdown() {
+        this.dropdown.style.display = 'block';
+    }
+    
+    hideDropdown() {
+        this.dropdown.style.display = 'none';
+    }
+    
+    displayResults(users) {
+        if (users.length === 0) {
+            this.results.innerHTML = '<div class="search-no-results">No users found</div>';
+        } else {
+            this.results.innerHTML = users.map(user => `
+                <div class="search-result-item" onclick="selectUser(${this.getSignerIndex()}, ${JSON.stringify(user).replace(/"/g, '&quot;')})">
+                    <div class="search-result-name">${user.displayName}</div>
+                    <div class="search-result-email">${user.email}</div>
+                </div>
+            `).join('');
+        }
+        this.showDropdown();
+    }
+    
+    showError(message) {
+        this.results.innerHTML = `<div class="search-error">${message}</div>`;
+        this.showDropdown();
+    }
+    
+    getSignerIndex() {
+        return this.searchInput.id.replace('signer_name_', '');
+    }
+}
+
+// 选择用户函数
+function selectUser(signerIndex, user) {
+    const searchInput = document.getElementById(`signer_name_${signerIndex}`);
+    const emailInput = document.getElementById(`signer_email_${signerIndex}`);
+    const dropdown = document.getElementById(`userSearchDropdown_${signerIndex}`);
+    
+    // 设置自动填充标志
+    const userSearch = window.userSearchInstances && window.userSearchInstances[signerIndex];
+    if (userSearch) {
+        userSearch.isAutoFilling = true;
+    }
+    
+    searchInput.value = user.displayName;
+    emailInput.value = user.email || user.mail || user.userPrincipalName;
+    
+    dropdown.style.display = 'none';
+    
+    // 触发change事件而不是input事件，避免重新搜索
+    searchInput.dispatchEvent(new Event('change', { bubbles: true }));
+    emailInput.dispatchEvent(new Event('change', { bubbles: true }));
+    
+    // 延迟重置自动填充标志
+    setTimeout(() => {
+        if (userSearch) {
+            userSearch.isAutoFilling = false;
+        }
+    }, 100);
+}
+
+// 初始化用户搜索功能
+function initUserSearch(signerIndex) {
+    if (!window.userSearchInstances) {
+        window.userSearchInstances = {};
+    }
+    window.userSearchInstances[signerIndex] = new UserSearch(signerIndex);
+}
+
+// 页面加载时添加一个默认签名人
+document.addEventListener('DOMContentLoaded', function() {
+    // 添加空状态提示
+    const container = document.getElementById('signers-container');
+    container.innerHTML = `
+        <div class="empty-state" id="empty-state">
+            <i class="bi bi-people"></i>
+            <p>No signers added yet</p>
+            <p class="small">Click "Add Signer" button to start setup</p>
+        </div>
+    `;
+    
+    // 自动添加第一个签名人
+    addSigner();
+    
+    // 延迟初始化区域状态，确保DOM完全加载
+    setTimeout(() => {
+        updateAreaStatus();
+    }, 100);
+    
+    // 监听复选框变化
+    document.addEventListener('change', function(e) {
+        if (e.target.type === 'checkbox' && e.target.name.startsWith('signer_areas_')) {
+            updateAreaStatus();
+        }
+    });
+});
+</script>
+{% endblock %}
+

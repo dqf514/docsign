@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}FreeSign - {{ _('guest_free_sign_title') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .guest-wrap {
+        max-width: 560px;
+        margin: 24px auto;
+        padding: 0 12px;
+    }
+    .guest-card {
+        background: #fff;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        overflow: hidden;
+    }
+    .guest-header {
+        background: var(--primary-color);
+        color: #fff;
+        padding: 16px 20px;
+        text-align: center;
+    }
+    .guest-header h1 {
+        font-size: 1.25rem;
+        margin: 0 0 4px;
+        font-weight: 600;
+    }
+    .guest-header p {
+        margin: 0;
+        font-size: 0.85rem;
+        opacity: 0.9;
+    }
+    .guest-body { padding: 20px; }
+    .upload-drop {
+        border: 2px dashed var(--primary-color);
+        border-radius: 8px;
+        padding: 36px 16px;
+        text-align: center;
+        background: var(--light-bg);
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+    .upload-drop:hover, .upload-drop.dragover {
+        background: #e8f0f7;
+    }
+    .upload-drop .bi { font-size: 2.5rem; color: var(--primary-color); }
+    .file-name {
+        margin-top: 10px;
+        font-size: 0.9rem;
+        color: var(--text-color);
+        word-break: break-all;
+    }
+    .hint { font-size: 0.85rem; color: var(--neutral-color); margin-top: 14px; }
+    .back-login { text-align: center; margin-top: 16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="guest-wrap">
+    <div class="guest-card">
+        <div class="guest-header">
+            <h1><i class="bi bi-pencil-square me-1"></i>FreeSign</h1>
+            <p>{{ _('guest_free_sign_desc') }}</p>
+        </div>
+        <div class="guest-body">
+            <form method="POST" enctype="multipart/form-data" id="guest-upload-form">
+                {{ form.hidden_tag() }}
+                <div class="upload-drop" id="upload-drop" onclick="document.getElementById('file-input').click()">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                    <div class="mt-2 fw-semibold">{{ _('guest_free_sign_upload') }}</div>
+                    <div class="text-muted small mt-1">PDF</div>
+                    <div class="file-name" id="file-name"></div>
+                </div>
+                {{ form.file(class="d-none", id="file-input", accept=".pdf,application/pdf") }}
+                {% if form.file.errors %}
+                <div class="text-danger small mt-2">
+                    {% for error in form.file.errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                <p class="hint"><i class="bi bi-info-circle me-1"></i>{{ _('guest_free_sign_hint') }}</p>
+                <div class="d-grid mt-3">
+                    <button type="submit" class="btn btn-primary" id="submit-btn" disabled>
+                        <i class="bi bi-upload me-1"></i>{{ _('guest_one_time_upload') }}
+                    </button>
+                </div>
+            </form>
+            <div class="back-login">
+                <a href="{{ url_for('login') }}" class="text-muted small">{{ _('login') }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const input = document.getElementById('file-input');
+    const drop = document.getElementById('upload-drop');
+    const nameEl = document.getElementById('file-name');
+    const btn = document.getElementById('submit-btn');
+    const form = document.getElementById('guest-upload-form');
+
+    function onFile(file) {
+        if (!file) return;
+        if (!/\.pdf$/i.test(file.name)) {
+            alert({{ _('guest_select_pdf')|tojson }});
+            input.value = '';
+            nameEl.textContent = '';
+            btn.disabled = true;
+            return;
+        }
+        nameEl.textContent = file.name;
+        btn.disabled = false;
+    }
+
+    input.addEventListener('change', function() { onFile(this.files[0]); });
+
+    ['dragenter', 'dragover'].forEach(ev => {
+        drop.addEventListener(ev, function(e) {
+            e.preventDefault();
+            drop.classList.add('dragover');
+        });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+        drop.addEventListener(ev, function(e) {
+            e.preventDefault();
+            drop.classList.remove('dragover');
+        });
+    });
+    drop.addEventListener('drop', function(e) {
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        onFile(file);
+    });
+
+    form.addEventListener('submit', function() {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-1"></i>{{ _("processing") }}...';
+    });
+})();
+</script>
+{% endblock %}

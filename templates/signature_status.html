@@ -1,0 +1,833 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('signature_status') }} - {{ session.session_name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up me-2"></i>{{ _('signature_status') }}
+                    </h5>
+                    <small class="text-muted">{{ get_document_display_name(session) }}</small>
+                </div>
+                <div>
+                    <span class="badge bg-{{ 'success' if session.status == 'completed' else 'primary' }} fs-6">
+                        {% if session.status == 'ready' %}
+                            {{ _('waiting_signature') }}
+                        {% elif session.status == 'distributed' %}
+                            {{ _('distributed') }}
+                        {% elif session.status == 'collaborative' %}
+                            {{ _('collaborative_signing') }}
+                        {% elif session.status == 'completed' %}
+                            {{ _('completed') }}
+                        {% else %}
+                            {{ session.status }}
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if session.signature_type == 'single' %}
+                    <!-- 单人签名状态 -->
+                    {% if session.is_free_sign %}
+                    <div class="alert alert-info mb-3">
+                        <i class="bi bi-pencil-square me-2"></i>
+                        <strong>{{ _('free_sign_mode') }}</strong> — {{ _('free_sign_sidebar_desc') }}
+                    </div>
+                    {% endif %}
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="bi bi-link me-2"></i>{{ _('signature_link') }}</h6>
+                            <div class="input-group mb-3">
+                                <input type="text" class="form-control" id="signature-url" 
+                                       value="{{ session.signature_url }}" readonly>
+                                <button class="btn btn-outline-secondary btn-sm" onclick="copyToClipboard('{{ session.signature_url }}')">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+                            
+                            {% if session.signer_name %}
+                            <div class="mb-3">
+                                <h6><i class="bi bi-person me-2"></i>{{ _('signer_info') }}</h6>
+                                <p class="mb-1"><strong>{{ _('name') }}：</strong>{{ session.signer_name }}</p>
+                                {% if session.signer_email %}
+                                <p class="mb-1"><strong>{{ _('email') }}：</strong>{{ session.signer_email }}</p>
+                                {% endif %}
+                                {% if session.signer_phone %}
+                                <p class="mb-1"><strong>{{ _('phone') }}：</strong>{{ session.signer_phone }}</p>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6 text-center">
+                            {% if session.qr_code_path %}
+                            <h6><i class="bi bi-qr-code me-2"></i>{{ _('scan_to_sign') }}</h6>
+                            <img src="{{ url_for('static', filename=session.qr_code_path) }}" 
+                                 alt="{{ _('scan_to_sign') }}" class="img-fluid" style="max-width: 200px;">
+                            <p class="text-muted small mt-2">{{ _('use_mobile_scan') }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+                
+                {% if distributions %}
+                <!-- 分发记录 -->
+                <div class="mt-4">
+                    <h6><i class="bi bi-people me-2"></i>{{ _('distribution_records') }}</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>{{ _('signer') }}</th>
+                                    <th>{{ _('email') }}</th>
+                                    <th>{{ _('status') }}</th>
+                                    <th>{{ _('distribution_time') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for dist in distributions %}
+                                <tr>
+                                    <td>{{ dist.signer_name }}</td>
+                                    <td>{{ dist.signer_email or '-' }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if dist.status == 'signed' else 'warning' }}">
+                                            {{ _('signed') if dist.status == 'signed' else _('pending_signature') }}
+                                        </span>
+                                    </td>
+                                    <td>{{ dist.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if signatures %}
+                <!-- 签名记录 -->
+                <div class="mt-4">
+                    <h6><i class="bi bi-pen me-2"></i>{{ _('signature_records') }}</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>{{ _('signer') }}</th>
+                                    <th>{{ _('area') }}</th>
+                                    <th>{{ _('signature_time') }}</th>
+                                    <th>{{ _('operation') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% set processed_signers = [] %}
+                                {% for sig in signatures %}
+                                    {% if sig.signer_name not in processed_signers %}
+                                        {% set dummy = processed_signers.append(sig.signer_name) %}
+                                        <tr>
+                                            <td>{{ sig.signer_name }}</td>
+                                            <td>
+                                                {% for s in signatures %}
+                                                    {% if s.signer_name == sig.signer_name %}
+                                                        {% set area = areas|selectattr('id', 'equalto', s.area_id)|first %}
+                                                        {% if area %}
+                                                            {% if area.area_type == 'date' %}
+                                                                <span class="badge bg-info me-1">
+                                                                    {% set date_text = _('date_area_page') %}
+                                                                    {% if date_text and '{' in date_text %}
+                                                                        {{ date_text.format(area.page_num + 1) }}
+                                                                    {% else %}
+                                                                        {{ _('date') }} (Page {{ area.page_num + 1 }})
+                                                                    {% endif %}
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="badge bg-success me-1">
+                                                                    {% set sig_text = _('signature_area_page') %}
+                                                                    {% if sig_text and '{' in sig_text %}
+                                                                        {{ sig_text.format(area.label or _('signature'), area.page_num + 1) }}
+                                                                    {% else %}
+                                                                        {{ area.label or _('signature') }} (Page {{ area.page_num + 1 }})
+                                                                    {% endif %}
+                                                                </span>
+                                                            {% endif %}
+                                                        {% else %}
+                                                            <span class="badge bg-secondary me-1">
+                                                                {{ _('signature') }} #{{ s.area_id }}
+                                                            </span>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                            <td>
+                                                {% set signer_distribution = distributions|selectattr('signer_name', 'equalto', sig.signer_name)|first %}
+                                                {% if signer_distribution and signer_distribution.signed_at %}
+                                                    {{ signer_distribution.signed_at.strftime('%Y-%m-%d %H:%M') }}
+                                                {% else %}
+                                                    {% set latest_time = None %}
+                                                    {% for s in signatures %}
+                                                        {% if s.signer_name == sig.signer_name %}
+                                                            {% if latest_time is none or (s.signed_at and s.signed_at > latest_time) %}
+                                                                {% set latest_time = s.signed_at %}
+                                                            {% elif latest_time is none and s.created_at %}
+                                                                {% set latest_time = s.created_at %}
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                    {{ latest_time.strftime('%Y-%m-%d %H:%M') if latest_time else '-' }}
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <button type="button" class="btn btn-sm btn-outline-primary" 
+                                                        onclick="viewSignedDocument('{{ session.id }}', '{{ sig.signer_name|urlencode }}')"
+                                                        title="View signed document">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="mt-4 d-flex justify-content-between">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-2"></i>{{ _('return_dashboard') }}
+                    </a>
+                    <div>
+                        {% if session.status == 'completed' and session.signature_type == 'collaborative' %}
+                        <button type="button" class="btn btn-outline-primary me-2" 
+                                onclick="viewFinalDocument('{{ session.id }}')"
+                                title="View final document">
+                            <i class="bi bi-eye me-2"></i>{{ _('download_final_document') }}
+                        </button>
+                        {% endif %}
+                        
+                        <!-- 发起人专用下载按钮 - 会话完成后也可以下载（多人会签除外，因为已有下载最终文件按钮） -->
+                        {% if session.signature_type != 'collaborative' or session.status != 'completed' %}
+                        <button type="button" class="btn btn-outline-primary me-2" 
+                                onclick="viewAllSignatures('{{ session.id }}')"
+                                title="View all signatures combined">
+                            <i class="bi bi-eye me-2"></i>All Signatures Combined
+                        </button>
+                        {% endif %}
+                        
+                        <!-- 部分签名下载按钮 -->
+                        {% if (session.signature_type == 'distribute' or session.signature_type == 'collaborative' or session.signature_type == 'sequential') and session.status != 'completed' %}
+                        <button type="button" class="btn btn-outline-info me-2" 
+                                onclick="viewPartialSignatures('{{ session.id }}')"
+                                title="View partial signatures">
+                            <i class="bi bi-eye me-2"></i>Partial Signatures
+                        </button>
+                        {% endif %}
+                        
+                        {% if session.status != 'completed' %}
+                        <button class="btn btn-warning me-2" onclick="refreshStatus()">
+                            <i class="bi bi-arrow-clockwise me-2"></i>{{ _('refresh_status') }}
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 底部左右分栏布局 -->
+    <div class="col-12 mt-4">
+        <div class="row">
+            <!-- 左侧：签名进度 -->
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">
+                            <i class="bi bi-graph-up me-2"></i>{{ _('signature_progress') }}
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        {% if session.signature_type == 'single' %}
+                            <!-- 单人签名进度计算 -->
+                            {% set total_areas = areas|length %}
+                            {% set signed_areas = signatures|length %}
+                            {% set progress = (signed_areas / total_areas * 100) if total_areas > 0 else 0 %}
+                            
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small">{{ _('signature_progress') }}</span>
+                                    <span class="small">{{ signed_areas }}/{{ total_areas }}</span>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: {{ progress }}%" 
+                                         aria-valuenow="{{ progress }}" 
+                                         aria-valuemin="0" aria-valuemax="100">
+                                        {{ "%.0f"|format(progress) }}%
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row text-center">
+                                <div class="col-6">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 mb-0 text-primary">{{ total_areas }}</div>
+                                        <small class="text-muted">{{ _('total_areas') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 mb-0 text-success">{{ signed_areas }}</div>
+                                        <small class="text-muted">{{ _('signed_count') }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <!-- 分发签名和协作签名进度计算 - 统一使用分发数量 -->
+                            {% set total_distributions = distributions|length %}
+                            {% set signed_distributions = distributions|selectattr('status', 'equalto', 'signed')|list|length %}
+                            {% set progress = (signed_distributions / total_distributions * 100) if total_distributions > 0 else 0 %}
+                            
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small">{{ _('signature_progress') }}</span>
+                                    <span class="small">{{ signed_distributions }}/{{ total_distributions }}</span>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: {{ progress }}%" 
+                                         aria-valuenow="{{ progress }}" 
+                                         aria-valuemin="0" aria-valuemax="100">
+                                        {{ "%.0f"|format(progress) }}%
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row text-center">
+                                <div class="col-6">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 mb-0 text-info">{{ total_distributions }}</div>
+                                        <small class="text-muted">{{ _('total_distributions') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="border rounded p-3">
+                                        <div class="h4 mb-0 text-success">{{ signed_distributions }}</div>
+                                        <small class="text-muted">{{ _('completed_count') }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧：快速操作 -->
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">
+                            <i class="bi bi-lightning me-2"></i>{{ _('quick_actions') }}
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-2">
+                            {% if session.signature_type == 'single' and session.signature_url %}
+                            <div class="col-md-6">
+                                <button class="btn btn-outline-primary w-100" onclick="openSignatureLink()">
+                                    <i class="bi bi-box-arrow-up-right me-2"></i>{{ _('open_signature_page') }}
+                                </button>
+                            </div>
+                            {% endif %}
+                            
+                            {% set pending_distributions = distributions|selectattr('status', 'equalto', 'pending')|list %}
+                            {# single 会话不产生分发记录，签名人信息在 session 上 #}
+                            {% set single_remindable = session.signature_type == 'single' and session.status != 'completed' and session.signer_email %}
+                            <div class="col-md-6">
+                                {% if session.status == 'completed' %}
+                                <button class="btn btn-outline-info w-100" disabled title="{{ _('all_signatures_completed_no_reminder_needed') }}">
+                                    <i class="bi bi-check-circle me-2"></i>{{ _('all_signatures_completed') }}
+                                </button>
+                                {% elif single_remindable %}
+                                <button class="btn btn-outline-info w-100" onclick="sendReminder()">
+                                    <i class="bi bi-bell me-2"></i>{{ _('send_reminder_email') }}
+                                    <span class="badge bg-warning text-dark ms-1">1</span>
+                                </button>
+                                {% elif session.signature_type == 'single' and not session.signer_email %}
+                                <button class="btn btn-outline-info w-100" disabled title="{{ _('single_no_signer_email') }}">
+                                    <i class="bi bi-bell me-2"></i>{{ _('send_reminder_email') }}
+                                </button>
+                                {% elif pending_distributions|length > 0 %}
+                                <button class="btn btn-outline-info w-100" onclick="sendReminder()">
+                                    <i class="bi bi-bell me-2"></i>{{ _('send_reminder_email') }}
+                                    <span class="badge bg-warning text-dark ms-1">{{ pending_distributions|length }}</span>
+                                </button>
+                                {% else %}
+                                <button class="btn btn-outline-info w-100" disabled title="{{ _('no_pending_signatures_no_reminder_needed') }}">
+                                    <i class="bi bi-check-circle me-2"></i>{{ _('no_pending_signatures') }}
+                                </button>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                {% if session.status == 'completed' %}
+                                <button class="btn btn-outline-warning w-100" disabled title="{{ _('completed_session_cannot_edit') }}">
+                                    <i class="bi bi-lock me-2"></i>{{ _('session_completed') }}
+                                </button>
+                                {% else %}
+                                <button class="btn btn-outline-warning w-100" onclick="editSession()">
+                                    <i class="bi bi-pencil me-2"></i>{{ _('edit_session') }}
+                                </button>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                {% if session.status == 'completed' %}
+                                <button class="btn btn-outline-danger w-100" disabled title="{{ _('completed_session_cannot_cancel') }}">
+                                    <i class="bi bi-lock me-2"></i>{{ _('session_completed') }}
+                                </button>
+                                {% else %}
+                                <button class="btn btn-outline-danger w-100" onclick="cancelSession()">
+                                    <i class="bi bi-x me-2"></i>{{ _('cancel_session') }}
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PDF查看模态框 -->
+<div class="modal fade" id="pdfViewerModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-file-pdf me-2"></i>Document Viewer
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="pdfViewer" style="height: 80vh; width: 100%;">
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Loading PDF document...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="downloadPdfBtn">
+                    <i class="bi bi-download me-1"></i>Download PDF
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Bootstrap Icons 旋转动画 */
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+</style>
+
+<script>
+function copyToClipboard(text) {
+    // 创建临时文本区域
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    textArea.setSelectionRange(0, 99999);
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    
+    // 显示复制成功提示
+    const btn = event.target.closest('button');
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check text-success"></i>';
+    setTimeout(() => {
+        btn.innerHTML = originalHtml;
+    }, 1000);
+}
+
+function openSignatureLink() {
+    {% if session.signature_url %}
+    window.open('{{ session.signature_url }}', '_blank');
+    {% endif %}
+}
+
+function refreshStatus() {
+    location.reload();
+}
+
+function sendReminder() {
+    // 检查是否有待签名的分发记录
+    // single（单人签名）会话不产生分发记录，签名人信息在 session 上，需单独放行
+    {% set pending_count = distributions|selectattr('status', 'equalto', 'pending')|list|length %}
+    {% set single_remindable = session.signature_type == 'single' and session.status != 'completed' and session.signer_email %}
+    {% if pending_count == 0 and not single_remindable %}
+        {% if session.status == 'completed' %}
+        alert('{{ _("all_signatures_completed_no_reminder_needed") }}');
+        {% elif session.signature_type == 'single' and not session.signer_email %}
+        alert('{{ _("single_no_signer_email") }}');
+        {% else %}
+        alert('{{ _("no_pending_signatures_no_reminder_needed") }}');
+        {% endif %}
+        return;
+    {% endif %}
+    
+    if (confirm('{{ _("confirm_send_reminder") }}')) {
+        const button = event.target.closest('button');
+        const originalHtml = button.innerHTML;
+        
+        // 显示发送中状态
+        button.disabled = true;
+        button.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("sending") }}...';
+        
+        fetch('/send_reminder/{{ session.id }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                // 成功后刷新页面以更新状态
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                alert('{{ _("send_failed") }}'.replace('{}', data.message));
+            }
+        })
+        .catch(error => {
+            alert('{{ _("send_failed") }}'.replace('{}', error.message));
+        })
+        .finally(() => {
+            // 恢复按钮状态
+            button.disabled = false;
+            button.innerHTML = originalHtml;
+        });
+    }
+}
+
+function editSession() {
+    window.location.href = '/edit_session/{{ session.id }}';
+}
+
+function cancelSession() {
+    if (confirm('{{ _("confirm_cancel_session") }}')) {
+        fetch('/cancel_session/{{ session.id }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                location.reload();
+            } else {
+                alert('{{ _("cancel_failed") }}'.replace('{}', data.message));
+            }
+        })
+        .catch(error => {
+            alert('{{ _("cancel_failed") }}'.replace('{}', error.message));
+        });
+    }
+}
+
+// PDF查看功能
+function viewSignedDocument(sessionId, signerName) {
+    const modal = new bootstrap.Modal(document.getElementById('pdfViewerModal'));
+    const pdfViewer = document.getElementById('pdfViewer');
+    const downloadBtn = document.getElementById('downloadPdfBtn');
+    
+    // 重置内容
+    pdfViewer.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center h-100">
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading signed document...</p>
+            </div>
+        </div>
+    `;
+    
+    // 设置下载按钮
+    downloadBtn.onclick = function() {
+        window.open(`{{ url_for('download_signed_document', session_id=session.id) }}?signer=${signerName}`, '_blank');
+    };
+    
+    // 显示模态框
+    modal.show();
+    
+    // 生成PDF并显示
+    fetch(`/api/generate_signed_document_pdf/${sessionId}?signer=${signerName}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const pdfUrl = data.pdf_url;
+                pdfViewer.innerHTML = `
+                    <iframe src="${pdfUrl}" 
+                            style="width: 100%; height: 100%; border: none;"
+                            title="Signed Document PDF">
+                    </iframe>
+                `;
+            } else {
+                pdfViewer.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                Failed to load document: ${data.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            pdfViewer.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            Error loading document: ${error.message}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+}
+
+function viewFinalDocument(sessionId) {
+    const modal = new bootstrap.Modal(document.getElementById('pdfViewerModal'));
+    const pdfViewer = document.getElementById('pdfViewer');
+    const downloadBtn = document.getElementById('downloadPdfBtn');
+    
+    // 重置内容
+    pdfViewer.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center h-100">
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading final document...</p>
+            </div>
+        </div>
+    `;
+    
+    // 设置下载按钮
+    downloadBtn.onclick = function() {
+        window.open(`{{ url_for('download_signed_document', session_id=session.id) }}`, '_blank');
+    };
+    
+    // 显示模态框
+    modal.show();
+    
+    // 生成PDF并显示
+    fetch(`/api/generate_signed_document_pdf/${sessionId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const pdfUrl = data.pdf_url;
+                pdfViewer.innerHTML = `
+                    <iframe src="${pdfUrl}" 
+                            style="width: 100%; height: 100%; border: none;"
+                            title="Final Document PDF">
+                    </iframe>
+                `;
+            } else {
+                pdfViewer.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                Failed to load document: ${data.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            pdfViewer.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            Error loading document: ${error.message}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+}
+
+function viewAllSignatures(sessionId) {
+    const modal = new bootstrap.Modal(document.getElementById('pdfViewerModal'));
+    const pdfViewer = document.getElementById('pdfViewer');
+    const downloadBtn = document.getElementById('downloadPdfBtn');
+    
+    // 重置内容
+    pdfViewer.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center h-100">
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading all signatures...</p>
+            </div>
+        </div>
+    `;
+    
+    // 设置下载按钮
+    downloadBtn.onclick = function() {
+        window.open(`{{ url_for('download_all_signatures', session_id=session.id) }}`, '_blank');
+    };
+    
+    // 显示模态框
+    modal.show();
+    
+    // 生成PDF并显示
+    fetch(`/api/generate_all_signatures_pdf/${sessionId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const pdfUrl = data.pdf_url;
+                pdfViewer.innerHTML = `
+                    <iframe src="${pdfUrl}" 
+                            style="width: 100%; height: 100%; border: none;"
+                            title="All Signatures PDF">
+                    </iframe>
+                `;
+            } else {
+                pdfViewer.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                Failed to load document: ${data.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            pdfViewer.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            Error loading document: ${error.message}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+}
+
+function viewPartialSignatures(sessionId) {
+    const modal = new bootstrap.Modal(document.getElementById('pdfViewerModal'));
+    const pdfViewer = document.getElementById('pdfViewer');
+    const downloadBtn = document.getElementById('downloadPdfBtn');
+    
+    // 重置内容
+    pdfViewer.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center h-100">
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading partial signatures...</p>
+            </div>
+        </div>
+    `;
+    
+    // 设置下载按钮
+    downloadBtn.onclick = function() {
+        window.open(`{{ url_for('download_partial_signatures', session_id=session.id) }}`, '_blank');
+    };
+    
+    // 显示模态框
+    modal.show();
+    
+    // 生成PDF并显示
+    fetch(`/api/generate_partial_signatures_pdf/${sessionId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const pdfUrl = data.pdf_url;
+                pdfViewer.innerHTML = `
+                    <iframe src="${pdfUrl}" 
+                            style="width: 100%; height: 100%; border: none;"
+                            title="Partial Signatures PDF">
+                    </iframe>
+                `;
+            } else {
+                pdfViewer.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>
+                                Failed to load document: ${data.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            pdfViewer.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            Error loading document: ${error.message}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+}
+
+// 自动刷新状态（每30秒）
+setInterval(function() {
+    {% if session.status != 'completed' %}
+    // 静默刷新签名状态
+    fetch(`/signature_status/{{ session.id }}?ajax=1`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'completed') {
+                location.reload();
+            }
+        })
+        .catch(error => {
+            console.log('Status check failed:', error);
+        });
+    {% endif %}
+}, 30000);
+</script>
+{% endblock %} 

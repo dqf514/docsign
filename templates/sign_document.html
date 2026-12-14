@@ -1,0 +1,2224 @@
+{% extends "base.html" %}
+
+{% block guest_nav %}{% endblock %}
+
+{% block title %}{{ _('sign_document_title') }} - {{ get_filename_without_ext(session.filename) }}{% endblock %}
+
+{% block content %}
+<!-- 固定的顶部操作栏 -->
+<div class="fixed-top-bar">
+    <div class="container-fluid">
+        <div class="row align-items-center">
+            <div class="col">
+                <div class="d-flex align-items-center">
+                    {% if distribution %}
+                    <div class="me-3">
+                        <span class="badge bg-info">{{ distribution.signer_name }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="signature-status-compact" id="signature-status-compact">
+                        <div class="text-muted">
+                            <i class="bi bi-hourglass-split me-1"></i>
+                            <span id="status-text">{{ _('waiting_for_signature') }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-auto">
+                <div class="d-flex align-items-center gap-2">
+                    {% if not current_user.is_authenticated %}
+                    <div class="sign-lang-switcher d-flex align-items-center me-1">
+                        <a href="{{ url_for('switch_language', lang='zh') }}" class="sign-lang-btn {{ 'active' if get_lang() == 'zh' else '' }}">中文</a>
+                        <span class="mx-1 text-muted">|</span>
+                        <a href="{{ url_for('switch_language', lang='en') }}" class="sign-lang-btn {{ 'active' if get_lang() == 'en' else '' }}">EN</a>
+                    </div>
+                    {% endif %}
+                    {% if is_free_sign %}
+                    <div class="btn-group btn-group-sm" role="group">
+                        <input type="radio" class="btn-check" name="pen-color" id="pen-black" value="#000000" checked>
+                        <label class="btn btn-outline-dark" for="pen-black">{{ _('pen_black') }}</label>
+                        <input type="radio" class="btn-check" name="pen-color" id="pen-blue" value="#1e40af">
+                        <label class="btn btn-outline-primary" for="pen-blue">{{ _('pen_blue') }}</label>
+                    </div>
+                    <button type="button" class="btn btn-warning btn-sm" id="clear-current-page">
+                        <i class="bi bi-eraser me-1"></i>{{ _('clear_current_page') }}
+                    </button>
+                    {% endif %}
+                    <button type="button" class="btn btn-success btn-sm" id="submit-signatures-compact" disabled>
+                        <i class="bi bi-check me-1"></i>{{ _('submit_signature') }}
+                    </button>
+                    {% if not is_free_sign %}
+                    <button type="button" class="btn btn-primary btn-lg" id="sign-now-btn">
+                        <i class="bi bi-pen me-2"></i>Sign Now
+                    </button>
+                    {% endif %}
+                    <!-- 二维码区域 - 桌面端显示 -->
+                    <div class="qr-code-container d-none d-md-block">
+                        <div class="qr-code-toggle" onclick="toggleQRCode()" title="Scan to Sign on Mobile">
+                            <i class="bi bi-qr-code"></i>
+                        </div>
+                        <div class="qr-code-popup" id="qrCodePopup" style="display: none;">
+                            <div class="qr-code-content">
+                                <div class="qr-code-header">
+                                    <h6><i class="bi bi-mobile me-2"></i>Scan to Sign on Mobile</h6>
+                                    <button type="button" class="btn-close" onclick="toggleQRCode()"></button>
+                                </div>
+                                <div class="qr-code-body">
+                                    <div class="qr-code-image" id="qrCodeImage">
+                                        <div class="loading-spinner">
+                                            <i class="bi bi-arrow-clockwise spin"></i>
+                                            <p>Generating QR code...</p>
+                                        </div>
+                                    </div>
+                                    <div class="qr-code-text">
+                                        <p class="mb-2"><strong>Use your mobile device for better signing experience</strong></p>
+                                        <p class="small text-muted">Scan the QR code with your phone camera to open the signing page on your mobile device.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container-fluid mt-4" style="margin-top: 80px !important;{% if is_free_sign %} padding-bottom: 88px;{% endif %}">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0">
+                            <i class="bi bi-pen me-2"></i>{{ _('sign_document_title') }}
+                        </h5>
+                        <small class="text-muted">{{ get_filename_without_ext(session.filename) }}</small>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>{{ _('please_sign') }}：</strong>
+                        {% if is_free_sign %}
+                        <ul class="mb-0 mt-2">
+                            <li>{{ _('free_sign_instruction_1') }}</li>
+                            <li>{{ _('free_sign_instruction_4') }}</li>
+                            <li>{{ _('free_sign_instruction_3') }}</li>
+                        </ul>
+                        {% else %}
+                        <ul class="mb-0 mt-2">
+                            <li>{{ _('click_signature_area_to_sign') }}</li>
+                            <li>{{ _('date_auto_filled') }}</li>
+                            <li>{{ _('use_mouse_or_touch_to_sign') }}</li>
+                            <li>{{ _('submit_after_all_signed') }}</li>
+                        </ul>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- PDF页面显示区域 -->
+                    <div id="pdf-container" class="border rounded p-3{% if is_free_sign %} free-sign-viewport write-mode{% endif %}" style="background-color: #f8f9fa;{% if is_free_sign %} padding-bottom: 80px;{% endif %}">
+                        {% if is_free_sign %}<div id="free-sign-content" class="free-sign-content">{% endif %}
+                        {% for page in session.pages %}
+                        <div class="pdf-page mb-4" data-page="{{ page.page_num }}" style="position: relative; display: inline-block;">
+                            <div class="page-header mb-2">
+                                <span class="badge bg-secondary">{{ _('page_num').format(page.page_num + 1) }}</span>
+                            </div>
+                            <div class="page-container" style="position: relative; border: 1px solid #dee2e6;">
+                                <img src="{{ page.url }}" 
+                                     class="pdf-page-image" 
+                                     data-page="{{ page.page_num }}"
+                                     style="max-width: 100%; height: auto; display: block;"
+                                     draggable="false">
+                                {% if is_free_sign %}
+                                <canvas class="free-draw-canvas" data-page="{{ page.page_num }}"
+                                        style="position: absolute; top: 0; left: 0; cursor: crosshair; touch-action: none; z-index: 10;"></canvas>
+                                {% else %}
+                                <div class="signature-overlay" data-page="{{ page.page_num }}" 
+                                     style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;">
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% if is_free_sign %}</div>{% endif %}
+                    </div>
+
+                    {% if is_free_sign %}
+                    <div class="free-sign-controls" id="free-sign-controls">
+                        <div class="free-sign-controls-inner">
+                            <div class="btn-group free-sign-mode-group" role="group">
+                                <input type="radio" class="btn-check" name="free-sign-mode" id="mode-write" value="write" checked>
+                                <label class="btn btn-outline-primary" for="mode-write">
+                                    <i class="bi bi-pen me-1"></i>{{ _('free_sign_mode_write') }}
+                                </label>
+                                <input type="radio" class="btn-check" name="free-sign-mode" id="mode-pan" value="pan">
+                                <label class="btn btn-outline-secondary" for="mode-pan">
+                                    <i class="bi bi-arrows-move me-1"></i>{{ _('free_sign_mode_pan') }}
+                                </label>
+                            </div>
+                            <div class="btn-group free-sign-zoom-group" role="group">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="zoom-out" title="{{ _('zoom_out') }}">
+                                    <i class="bi bi-dash-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="zoom-reset" title="{{ _('zoom_reset') }}">100%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="zoom-in" title="{{ _('zoom_in') }}">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                            <div class="btn-group free-sign-pen-width-group" role="group">
+                                <input type="radio" class="btn-check" name="pen-width" id="pen-width-thin" value="1" checked>
+                                <label class="btn btn-outline-secondary btn-sm" for="pen-width-thin">{{ _('pen_width_thin') }}</label>
+                                <input type="radio" class="btn-check" name="pen-width" id="pen-width-medium" value="2">
+                                <label class="btn btn-outline-secondary btn-sm" for="pen-width-medium">{{ _('pen_width_medium') }}</label>
+                                <input type="radio" class="btn-check" name="pen-width" id="pen-width-bold" value="3.5">
+                                <label class="btn btn-outline-secondary btn-sm" for="pen-width-bold">{{ _('pen_width_bold') }}</label>
+                                <input type="radio" class="btn-check" name="pen-width" id="pen-width-extra" value="5">
+                                <label class="btn btn-outline-secondary btn-sm" for="pen-width-extra">{{ _('pen_width_extra') }}</label>
+                            </div>
+                            <span class="free-sign-mode-hint text-muted" id="mode-hint">{{ _('free_sign_mode_write_hint') }}</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 手写签名模态框 -->
+{% if not is_free_sign %}
+<div class="modal fade" id="signatureModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0">
+                    <i class="bi bi-pen me-1"></i>{{ _('please_draw_signature_below') }}
+                </h6>
+                <span id="current-area-label" class="badge bg-primary"></span>
+            </div>
+            <div class="modal-body p-2">
+                <!-- 手绘签名区域 -->
+                <div id="draw-signature-area">
+                    <!-- 紧凑的控制区域 -->
+                    <div class="row align-items-center mb-2">
+                        <div class="col">
+                            <div class="d-flex align-items-center justify-content-center">
+                                <span class="small text-muted me-2">{{ _('signature_color') }}:</span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <input type="radio" class="btn-check" name="signature-color" id="color-black" value="black" checked>
+                                    <label class="btn btn-outline-dark btn-sm px-2 py-1" for="color-black">
+                                        <small>Black</small>
+                                    </label>
+                                    
+                                    <input type="radio" class="btn-check" name="signature-color" id="color-blue" value="blue">
+                                    <label class="btn btn-outline-primary btn-sm px-2 py-1" for="color-blue">
+                                        <small>Blue</small>
+                                    </label>
+                                    
+                                    <input type="radio" class="btn-check" name="signature-color" id="color-darkblue" value="darkblue">
+                                    <label class="btn btn-outline-info btn-sm px-2 py-1" for="color-darkblue">
+                                        <small>Dark Blue</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 手写板 - 固定高度确保不被压缩 -->
+                    <div class="signature-canvas-container mb-2" style="height: 300px; border: 2px solid #dee2e6; border-radius: 5px; background: white; position: relative;">
+                        <canvas id="signature-canvas" 
+                                style="width: 100%; height: 100%; cursor: crosshair; display: block; background: transparent;">
+                        </canvas>
+                    </div>
+                    
+                    <!-- 紧凑的按钮区域 -->
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-warning btn-sm" id="clear-canvas">
+                            <i class="bi bi-eraser me-1"></i>{{ _('clear') }}
+                        </button>
+                        <button type="button" class="btn btn-success btn-sm" id="confirm-signature">
+                            <i class="bi bi-check me-1"></i>{{ _('confirm') }}
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="cancel-signature">
+                            <i class="bi bi-x me-1"></i>{{ _('cancel') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<style>
+/* 固定顶部操作栏样式 */
+.fixed-top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    border-bottom: 1px solid #dee2e6;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    z-index: 1000;
+    padding: 10px 0;
+}
+
+.sign-lang-btn {
+    color: #6c757d;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+}
+.sign-lang-btn.active {
+    color: var(--primary-color, #345);
+    font-weight: 700;
+}
+.sign-lang-btn:hover {
+    color: var(--primary-color, #345);
+}
+
+.signature-status-compact {
+    font-size: 14px;
+}
+
+.signature-status-compact .text-success {
+    color: #28a745 !important;
+}
+
+.signature-status-compact .text-warning {
+    color: #ffc107 !important;
+}
+
+/* 移动端优化 */
+@media (max-width: 768px) {
+    .fixed-top-bar {
+        padding: 8px 0;
+    }
+    
+    .fixed-top-bar .btn-sm {
+        font-size: 12px;
+        padding: 4px 8px;
+    }
+    
+    /* Sign Now按钮在移动端更大更突出 */
+    .fixed-top-bar .btn-lg {
+        font-size: 16px;
+        padding: 12px 20px;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+    }
+    
+    .signature-status-compact {
+        font-size: 12px;
+    }
+    
+    .signature-status-compact span {
+        display: none;
+    }
+    
+    .signature-status-compact i {
+        font-size: 16px;
+    }
+    
+    /* 移动端增加按钮间距 */
+    .fixed-top-bar .gap-2 {
+        gap: 0.75rem !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .fixed-top-bar .btn-sm {
+        font-size: 11px;
+        padding: 3px 6px;
+    }
+    
+    /* 超小屏幕Sign Now按钮更大 */
+    .fixed-top-bar .btn-lg {
+        font-size: 18px;
+        padding: 14px 24px;
+        font-weight: 700;
+    }
+    
+    .fixed-top-bar .gap-2 {
+        gap: 0.5rem !important;
+    }
+}
+
+.signature-area {
+    position: absolute;
+    border: 2px solid #007bff;
+    background-color: rgba(0, 123, 255, 0.1);
+    cursor: pointer;
+    pointer-events: all;
+    transition: all 0.3s ease;
+    /* 设置最小尺寸确保可点击 */
+    min-width: 60px;
+    min-height: 30px;
+    /* 确保在最上层 */
+    z-index: 1000;
+}
+
+.signature-area:hover {
+    background-color: rgba(0, 123, 255, 0.2);
+    border-color: #0056b3;
+}
+
+.signature-area.signed {
+    border-color: #28a745;
+    background-color: rgba(40, 167, 69, 0.1);
+}
+
+.signature-area.signed:hover {
+    background-color: rgba(40, 167, 69, 0.2);
+}
+
+.date-area {
+    position: absolute;
+    border: 2px solid #17a2b8;
+    background-color: rgba(23, 162, 184, 0.1);
+    /* 移除点击相关样式，日期区域不再可点击 */
+    cursor: default;
+    pointer-events: none;
+    transition: all 0.3s ease;
+    /* 设置最小尺寸确保可点击 */
+    min-width: 60px;
+    min-height: 30px;
+    /* 隐藏日期区域，避免挡住签名框 */
+    display: none !important;
+}
+
+.date-area:hover {
+    /* 移除hover效果，因为不再可点击 */
+    background-color: rgba(23, 162, 184, 0.1);
+    border-color: #17a2b8;
+}
+
+.date-area.signed {
+    border-color: #28a745;
+    background-color: rgba(40, 167, 69, 0.1);
+}
+
+.date-area.signed:hover {
+    /* 保持已签名状态的样式 */
+    background-color: rgba(40, 167, 69, 0.1);
+}
+
+.area-label {
+    position: absolute;
+    top: -20px;
+    left: 0;
+    background: #007bff;
+    color: white;
+    padding: 1px 6px;
+    font-size: 10px;
+    border-radius: 3px;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.area-label.date {
+    background: #17a2b8;
+}
+
+.area-label.signed {
+    background: #28a745;
+}
+
+/* 移动端优化 */
+@media (max-width: 768px) {
+    .signature-area, .date-area {
+        /* 移动端增加最小尺寸和点击区域 */
+        min-width: 80px;
+        min-height: 40px;
+        /* 增加边框宽度提高可见性 */
+        border-width: 3px;
+        /* 确保在移动端也有足够高的z-index */
+        z-index: 1001;
+    }
+    
+    .signature-area {
+        /* 移动端确保触摸事件正常 */
+        touch-action: manipulation;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+    
+    .area-label {
+        /* 移动端使用更小的标签 */
+        font-size: 8px;
+        padding: 1px 4px;
+        top: -16px;
+        /* 限制标签最大宽度避免过长 */
+        max-width: 80px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    /* 移动端只为签名区域增加点击提示，日期区域不需要 */
+    .signature-area::after {
+        content: '👆';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 16px;
+        opacity: 0.6;
+        pointer-events: none;
+    }
+    
+    .signature-area.signed::after {
+        content: '✓';
+        color: #28a745;
+        font-size: 14px;
+        font-weight: bold;
+    }
+    
+    /* 日期区域在移动端显示日期图标 */
+    .date-area::after {
+        content: '📅';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 14px;
+        opacity: 0.6;
+        pointer-events: none;
+    }
+    
+    .date-area.signed::after {
+        content: '✓';
+        color: #28a745;
+        font-size: 14px;
+        font-weight: bold;
+    }
+}
+
+/* 超小屏幕优化 */
+@media (max-width: 480px) {
+    .signature-area, .date-area {
+        min-width: 100px;
+        min-height: 50px;
+        border-width: 4px;
+    }
+    
+    .area-label {
+        font-size: 7px;
+        padding: 1px 3px;
+        top: -14px;
+        max-width: 60px;
+    }
+    
+    .signature-area::after {
+        font-size: 18px;
+    }
+    
+    .signature-area.signed::after {
+        font-size: 16px;
+    }
+    
+    .date-area::after {
+        font-size: 16px;
+    }
+    
+    .date-area.signed::after {
+        font-size: 16px;
+    }
+}
+
+.signature-content {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    max-width: 90%;
+    max-height: 90%;
+}
+
+.signature-content img {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+#signature-canvas {
+    touch-action: none;
+}
+
+.signature-canvas-container {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+/* 防止移动端modal背景滚动 */
+.modal-open {
+    overflow: hidden !important;
+}
+
+.modal-backdrop {
+    touch-action: none;
+}
+
+/* Bootstrap Icons 旋转动画 */
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* 按钮脉冲动画 */
+.btn-pulse {
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7);
+    }
+    70% {
+        box-shadow: 0 0 0 10px rgba(40, 167, 69, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(40, 167, 69, 0);
+    }
+}
+
+/* 二维码相关样式 */
+.qr-code-container {
+    position: relative;
+}
+
+.qr-code-toggle {
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.qr-code-toggle:hover {
+    background-color: #e9ecef;
+    border-color: #007bff;
+    color: #007bff;
+}
+
+.qr-code-toggle i {
+    font-size: 18px;
+}
+
+.qr-code-popup {
+    position: absolute;
+    top: 50px;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    min-width: 280px;
+    max-width: 320px;
+}
+
+.qr-code-content {
+    padding: 0;
+}
+
+.qr-code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    border-bottom: 1px solid #e9ecef;
+    background-color: #f8f9fa;
+    border-radius: 8px 8px 0 0;
+}
+
+.qr-code-header h6 {
+    margin: 0;
+    color: #495057;
+    font-weight: 600;
+}
+
+.qr-code-header .btn-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #6c757d;
+    cursor: pointer;
+    padding: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-code-header .btn-close:hover {
+    color: #dc3545;
+}
+
+.qr-code-body {
+    padding: 20px;
+}
+
+.qr-code-image {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+.qr-code-image img {
+    max-width: 200px;
+    height: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+}
+
+.loading-spinner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    color: #6c757d;
+}
+
+.loading-spinner i {
+    font-size: 24px;
+    margin-bottom: 10px;
+}
+
+.loading-spinner p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.qr-code-text {
+    text-align: center;
+}
+
+.qr-code-text p {
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+
+/* 签名完成通知样式 */
+.signature-completed-notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    background: white;
+    border: 1px solid #28a745;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    animation: slideInRight 0.3s ease-out;
+}
+
+.notification-content {
+    display: flex;
+    align-items: center;
+    padding: 15px 20px;
+    color: #28a745;
+    font-weight: 500;
+}
+
+.notification-content i {
+    font-size: 20px;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.free-draw-canvas {
+    pointer-events: all;
+    image-rendering: auto;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 随心签：视口与底部控制栏 */
+.free-sign-viewport {
+    overflow: hidden;
+    position: relative;
+    min-height: 480px;
+    max-height: calc(100vh - 240px);
+    touch-action: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.free-sign-viewport.write-mode {
+    cursor: crosshair;
+}
+
+.free-sign-viewport.pan-mode {
+    cursor: grab;
+}
+
+.free-sign-viewport.pan-mode.is-panning {
+    cursor: grabbing;
+}
+
+.free-sign-viewport.pan-mode .free-draw-canvas {
+    pointer-events: none;
+}
+
+.free-sign-content {
+    transform-origin: 0 0;
+    display: inline-block;
+    min-width: min(100%, 100%);
+    will-change: transform;
+}
+
+.free-sign-controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border-top: 1px solid #dee2e6;
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+    z-index: 1001;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+
+.free-sign-controls-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.free-sign-mode-hint {
+    font-size: 13px;
+    flex: 1 1 100%;
+    text-align: center;
+}
+
+@media (min-width: 768px) {
+    .free-sign-mode-hint {
+        flex: 1 1 auto;
+        text-align: left;
+    }
+}
+
+@media (max-width: 767px) {
+    .free-sign-controls-inner .btn {
+        font-size: 14px;
+        padding: 8px 12px;
+    }
+    .free-sign-mode-group .btn,
+    .free-sign-zoom-group .btn {
+        min-height: 44px;
+    }
+}
+</style>
+
+{% if is_free_sign %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const submitEndpoint = {{ (submit_url if submit_url is defined and submit_url else url_for('submit_signature', session_id=session.id))|tojson }};
+    const areas = {{ areas | tojson | safe }};
+    const pageCanvases = {};
+    const pageContexts = {};
+    const viewport = document.getElementById('pdf-container');
+    const content = document.getElementById('free-sign-content');
+    const modeHint = document.getElementById('mode-hint');
+    const zoomResetBtn = document.getElementById('zoom-reset');
+
+    let currentPageNum = 0;
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    let mode = 'write';
+
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isPanning = false;
+    let panStartX = 0;
+    let panStartY = 0;
+    let panOriginX = 0;
+    let panOriginY = 0;
+    let lastPinchDistance = null;
+    let lastPinchScale = 1;
+    let currentStrokeWidth = 1;
+
+    const MIN_SCALE = 0.5;
+    const MAX_SCALE = 4;
+    const ZOOM_STEP = 0.25;
+    const RENDER_DPR = Math.max(window.devicePixelRatio || 1, 2);
+    const pageBaseSizes = {};
+    const pageStrokes = {};
+    let activeStroke = null;
+
+    function getPenColor() {
+        const selected = document.querySelector('input[name="pen-color"]:checked');
+        return selected ? selected.value : '#000000';
+    }
+
+    function getPenWidth() {
+        const selected = document.querySelector('input[name="pen-width"]:checked');
+        return selected ? parseFloat(selected.value) : 1;
+    }
+
+    function getEffectiveLineWidth() {
+        return getPenWidth();
+    }
+
+    function getDisplaySize(pageNum) {
+        const base = getBaseSize(pageNum);
+        if (!base) return null;
+        return {
+            width: Math.max(1, base.width * scale),
+            height: Math.max(1, base.height * scale)
+        };
+    }
+
+    function configureDrawContext(ctx) {
+        ctx.setTransform(RENDER_DPR, 0, 0, RENDER_DPR, 0, 0);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+    }
+
+    function applyStrokeStyle(ctx) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = getEffectiveLineWidth();
+        ctx.strokeStyle = getPenColor();
+    }
+
+    function clampScale(value) {
+        return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
+    }
+
+    function updateView() {
+        content.style.transform = `translate(${panX}px, ${panY}px)`;
+        if (zoomResetBtn) {
+            zoomResetBtn.textContent = Math.round(scale * 100) + '%';
+        }
+    }
+
+    function getBaseSize(pageNum) {
+        return pageBaseSizes[pageNum] || null;
+    }
+
+    function setupDrawContext(ctx) {
+        configureDrawContext(ctx);
+        applyStrokeStyle(ctx);
+    }
+
+    function resizeDrawCanvas(pageNum) {
+        const base = getBaseSize(pageNum);
+        if (!base) return;
+
+        const pageDiv = document.querySelector(`.pdf-page[data-page="${pageNum}"] .page-container`);
+        const pdfImage = pageDiv && pageDiv.querySelector('.pdf-page-image');
+        const canvas = pageDiv && pageDiv.querySelector('.free-draw-canvas');
+        if (!pageDiv || !pdfImage || !canvas) return;
+
+        const display = getDisplaySize(pageNum);
+        const displayW = Math.round(display.width);
+        const displayH = Math.round(display.height);
+
+        pdfImage.style.width = displayW + 'px';
+        pdfImage.style.height = displayH + 'px';
+        pdfImage.style.maxWidth = 'none';
+        pageDiv.style.width = displayW + 'px';
+        pageDiv.style.height = displayH + 'px';
+
+        canvas.width = Math.round(displayW * RENDER_DPR);
+        canvas.height = Math.round(displayH * RENDER_DPR);
+        canvas.style.width = displayW + 'px';
+        canvas.style.height = displayH + 'px';
+        canvas.style.left = '0px';
+        canvas.style.top = '0px';
+        canvas._logicalW = displayW;
+        canvas._logicalH = displayH;
+
+        const ctx = canvas.getContext('2d', { alpha: true });
+        pageCanvases[pageNum] = canvas;
+        pageContexts[pageNum] = ctx;
+        renderPageStrokes(pageNum);
+    }
+
+    function syncAllDisplays() {
+        areas.forEach(area => resizeDrawCanvas(area.page_num));
+        updateView();
+    }
+
+    function captureBaseSizes() {
+        areas.forEach(area => {
+            const pdfImage = document.querySelector(`.pdf-page[data-page="${area.page_num}"] .pdf-page-image`);
+            if (pdfImage && pdfImage.naturalWidth && !pageBaseSizes[area.page_num]) {
+                const containerW = pdfImage.parentElement.clientWidth || pdfImage.clientWidth;
+                const aspect = pdfImage.naturalHeight / pdfImage.naturalWidth;
+                const width = Math.min(pdfImage.clientWidth || containerW, containerW);
+                pageBaseSizes[area.page_num] = {
+                    width: width,
+                    height: Math.round(width * aspect)
+                };
+            } else if (pdfImage && pdfImage.clientWidth && !pageBaseSizes[area.page_num]) {
+                pageBaseSizes[area.page_num] = {
+                    width: pdfImage.clientWidth,
+                    height: pdfImage.clientHeight
+                };
+            }
+        });
+    }
+
+    function setMode(newMode) {
+        mode = newMode;
+        viewport.classList.toggle('write-mode', mode === 'write');
+        viewport.classList.toggle('pan-mode', mode === 'pan');
+        if (mode === 'write') {
+            modeHint.textContent = {{ _('free_sign_mode_write_hint')|tojson }};
+            isPanning = false;
+            viewport.classList.remove('is-panning');
+        } else {
+            modeHint.textContent = {{ _('free_sign_mode_pan_hint')|tojson }};
+            isDrawing = false;
+        }
+    }
+
+    function zoomBy(delta, centerX, centerY) {
+        const oldScale = scale;
+        const newScale = clampScale(scale + delta);
+        if (newScale === oldScale) return;
+
+        const rect = viewport.getBoundingClientRect();
+        const cx = centerX != null ? centerX - rect.left : rect.width / 2;
+        const cy = centerY != null ? centerY - rect.top : rect.height / 2;
+
+        panX = cx - (cx - panX) * (newScale / oldScale);
+        panY = cy - (cy - panY) * (newScale / oldScale);
+        scale = newScale;
+        syncAllDisplays();
+    }
+
+    function resetView() {
+        scale = 1;
+        panX = 0;
+        panY = 0;
+        syncAllDisplays();
+    }
+
+    function initPanZoom() {
+        document.querySelectorAll('input[name="free-sign-mode"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                if (this.checked) setMode(this.value);
+            });
+        });
+
+        document.getElementById('zoom-in').addEventListener('click', () => zoomBy(ZOOM_STEP));
+        document.getElementById('zoom-out').addEventListener('click', () => zoomBy(-ZOOM_STEP));
+        document.getElementById('zoom-reset').addEventListener('click', resetView);
+
+        viewport.addEventListener('wheel', function(e) {
+            if (mode !== 'pan') return;
+            e.preventDefault();
+            zoomBy(e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP, e.clientX, e.clientY);
+        }, { passive: false });
+
+        viewport.addEventListener('mousedown', function(e) {
+            if (mode !== 'pan' || e.button !== 0) return;
+            isPanning = true;
+            panStartX = e.clientX;
+            panStartY = e.clientY;
+            panOriginX = panX;
+            panOriginY = panY;
+            viewport.classList.add('is-panning');
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            if (!isPanning || mode !== 'pan') return;
+            panX = panOriginX + (e.clientX - panStartX);
+            panY = panOriginY + (e.clientY - panStartY);
+            updateView();
+        });
+
+        document.addEventListener('mouseup', function() {
+            if (isPanning) {
+                isPanning = false;
+                viewport.classList.remove('is-panning');
+            }
+        });
+
+        viewport.addEventListener('touchstart', function(e) {
+            if (mode !== 'pan') return;
+
+            if (e.touches.length === 1) {
+                isPanning = true;
+                panStartX = e.touches[0].clientX;
+                panStartY = e.touches[0].clientY;
+                panOriginX = panX;
+                panOriginY = panY;
+                viewport.classList.add('is-panning');
+            } else if (e.touches.length === 2) {
+                isPanning = false;
+                viewport.classList.remove('is-panning');
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                lastPinchDistance = Math.hypot(dx, dy);
+                lastPinchScale = scale;
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        viewport.addEventListener('touchmove', function(e) {
+            if (mode !== 'pan') return;
+            e.preventDefault();
+
+            if (e.touches.length === 1 && isPanning) {
+                panX = panOriginX + (e.touches[0].clientX - panStartX);
+                panY = panOriginY + (e.touches[0].clientY - panStartY);
+                updateView();
+            } else if (e.touches.length === 2 && lastPinchDistance) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const distance = Math.hypot(dx, dy);
+                const ratio = distance / lastPinchDistance;
+                const newScale = clampScale(lastPinchScale * ratio);
+                const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                const oldScale = scale;
+                scale = newScale;
+                const rect = viewport.getBoundingClientRect();
+                const cx = centerX - rect.left;
+                const cy = centerY - rect.top;
+                panX = cx - (cx - panX) * (newScale / oldScale);
+                panY = cy - (cy - panY) * (newScale / oldScale);
+                syncAllDisplays();
+            }
+        }, { passive: false });
+
+        viewport.addEventListener('touchend', function(e) {
+            if (e.touches.length === 0) {
+                isPanning = false;
+                lastPinchDistance = null;
+                viewport.classList.remove('is-panning');
+            } else if (e.touches.length === 1) {
+                lastPinchDistance = null;
+                isPanning = true;
+                panStartX = e.touches[0].clientX;
+                panStartY = e.touches[0].clientY;
+                panOriginX = panX;
+                panOriginY = panY;
+            }
+        }, { passive: false });
+    }
+
+    function getPosInDisplay(e, pageNum) {
+        const canvas = pageCanvases[pageNum];
+        const display = getDisplaySize(pageNum);
+        if (!canvas || !display) return [0, 0];
+
+        const rect = canvas.getBoundingClientRect();
+        let clientX, clientY;
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+        return [
+            (clientX - rect.left) / rect.width * display.width,
+            (clientY - rect.top) / rect.height * display.height
+        ];
+    }
+
+    function getPosInBase(e, pageNum) {
+        const [dx, dy] = getPosInDisplay(e, pageNum);
+        return [dx / scale, dy / scale];
+    }
+
+    function getStrokesForPage(pageNum) {
+        const saved = pageStrokes[pageNum] ? [...pageStrokes[pageNum]] : [];
+        if (activeStroke && activeStroke.pageNum === pageNum && activeStroke.data.points.length > 0) {
+            saved.push(activeStroke.data);
+        }
+        return saved;
+    }
+
+    function renderSingleStroke(ctx, stroke, renderScale) {
+        const points = stroke.points.map(p => ({ x: p.x * renderScale, y: p.y * renderScale }));
+        if (points.length < 2) return;
+
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.width * renderScale;
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+
+        if (points.length === 2) {
+            ctx.lineTo(points[1].x, points[1].y);
+        } else {
+            for (let i = 1; i < points.length - 1; i++) {
+                const xc = (points[i].x + points[i + 1].x) / 2;
+                const yc = (points[i].y + points[i + 1].y) / 2;
+                ctx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
+            }
+            const last = points[points.length - 1];
+            ctx.lineTo(last.x, last.y);
+        }
+        ctx.stroke();
+    }
+
+    function renderStrokesToContext(ctx, strokes, renderScale, logicalW, logicalH) {
+        configureDrawContext(ctx);
+        ctx.clearRect(0, 0, logicalW, logicalH);
+        strokes.forEach(stroke => renderSingleStroke(ctx, stroke, renderScale));
+    }
+
+    function renderPageStrokes(pageNum) {
+        const ctx = pageContexts[pageNum];
+        const display = getDisplaySize(pageNum);
+        if (!ctx || !display) return;
+        renderStrokesToContext(ctx, getStrokesForPage(pageNum), scale, display.width, display.height);
+    }
+
+    function initPageCanvas(pageNum) {
+        const pageDiv = document.querySelector(`.pdf-page[data-page="${pageNum}"] .page-container`);
+        if (!pageDiv) return;
+
+        const canvas = pageDiv.querySelector('.free-draw-canvas');
+        if (!canvas) return;
+
+        function startDraw(e) {
+            if (mode !== 'write') return;
+            e.preventDefault();
+            e.stopPropagation();
+            isDrawing = true;
+            currentPageNum = pageNum;
+            const [bx, by] = getPosInBase(e, pageNum);
+            activeStroke = {
+                pageNum: pageNum,
+                data: {
+                    color: getPenColor(),
+                    width: getPenWidth(),
+                    points: [{ x: bx, y: by }]
+                }
+            };
+        }
+
+        function drawStroke(e) {
+            if (mode !== 'write' || !isDrawing || currentPageNum !== pageNum) return;
+            if (!activeStroke || activeStroke.pageNum !== pageNum) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const [bx, by] = getPosInBase(e, pageNum);
+            const points = activeStroke.data.points;
+            const last = points[points.length - 1];
+            const dx = bx - last.x;
+            const dy = by - last.y;
+            if ((dx * dx + dy * dy) < 0.5) return;
+
+            points.push({ x: bx, y: by });
+            renderPageStrokes(pageNum);
+            updateSubmitState();
+        }
+
+        function stopDraw(e) {
+            if (!isDrawing || currentPageNum !== pageNum) return;
+            e.preventDefault();
+            isDrawing = false;
+
+            if (activeStroke && activeStroke.pageNum === pageNum) {
+                if (activeStroke.data.points.length >= 2) {
+                    if (!pageStrokes[pageNum]) pageStrokes[pageNum] = [];
+                    pageStrokes[pageNum].push(activeStroke.data);
+                }
+                activeStroke = null;
+                renderPageStrokes(pageNum);
+                updateSubmitState();
+            }
+        }
+
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', drawStroke);
+        canvas.addEventListener('mouseup', stopDraw);
+        canvas.addEventListener('mouseout', stopDraw);
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', drawStroke, { passive: false });
+        canvas.addEventListener('touchend', stopDraw, { passive: false });
+    }
+
+    function pageHasContent(pageNum) {
+        const strokes = getStrokesForPage(pageNum);
+        return strokes.some(stroke => stroke.points && stroke.points.length >= 2);
+    }
+
+    function exportMasterForSubmit(pageNum) {
+        const base = getBaseSize(pageNum);
+        const strokes = pageStrokes[pageNum];
+        if (!base || !strokes || strokes.length === 0) return null;
+
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = Math.round(base.width * RENDER_DPR);
+        exportCanvas.height = Math.round(base.height * RENDER_DPR);
+        const ctx = exportCanvas.getContext('2d', { alpha: true });
+        renderStrokesToContext(ctx, strokes, 1, base.width, base.height);
+        return exportCanvas.toDataURL('image/png');
+    }
+
+    function initAllPages() {
+        captureBaseSizes();
+        areas.forEach(area => {
+            resizeDrawCanvas(area.page_num);
+            initPageCanvas(area.page_num);
+        });
+        updateView();
+    }
+
+    const pdfImages = document.querySelectorAll('.pdf-page-image');
+    let loadedCount = 0;
+    const totalImages = pdfImages.length;
+
+    function onImageLoaded() {
+        loadedCount++;
+        if (loadedCount >= totalImages) {
+            initAllPages();
+        }
+    }
+
+    if (totalImages === 0) {
+        initAllPages();
+    } else {
+        pdfImages.forEach(img => {
+            if (img.complete) {
+                onImageLoaded();
+            } else {
+                img.addEventListener('load', onImageLoaded);
+                img.addEventListener('error', onImageLoaded);
+            }
+        });
+    }
+
+    window.addEventListener('resize', function() {
+        if (scale !== 1) return;
+        areas.forEach(area => delete pageBaseSizes[area.page_num]);
+        captureBaseSizes();
+        areas.forEach(area => resizeDrawCanvas(area.page_num));
+    });
+
+    initPanZoom();
+
+    function updateSubmitState() {
+        const hasContent = areas.some(area => pageHasContent(area.page_num));
+        const submitBtn = document.getElementById('submit-signatures-compact');
+        const statusText = document.getElementById('status-text');
+        submitBtn.disabled = !hasContent;
+        if (hasContent) {
+            statusText.textContent = {{ _('free_sign_ready_submit')|tojson }};
+            statusText.className = 'text-success';
+        } else if (mode === 'write') {
+            statusText.textContent = {{ _('free_sign_start_drawing')|tojson }};
+            statusText.className = 'text-muted';
+        } else {
+            statusText.textContent = {{ _('free_sign_mode_pan_active')|tojson }};
+            statusText.className = 'text-info';
+        }
+    }
+
+    document.querySelectorAll('input[name="free-sign-mode"]').forEach(radio => {
+        radio.addEventListener('change', updateSubmitState);
+    });
+
+    document.getElementById('clear-current-page').addEventListener('click', function() {
+        pageStrokes[currentPageNum] = [];
+        if (activeStroke && activeStroke.pageNum === currentPageNum) {
+            activeStroke = null;
+        }
+        renderPageStrokes(currentPageNum);
+        updateSubmitState();
+    });
+
+    document.getElementById('submit-signatures-compact').addEventListener('click', function() {
+        const signatures = [];
+        areas.forEach(area => {
+            if (pageHasContent(area.page_num)) {
+                signatures.push({
+                    area_id: area.id,
+                    signature_data: JSON.stringify({
+                        type: 'free_page',
+                        data: exportMasterForSubmit(area.page_num)
+                    })
+                });
+            }
+        });
+
+        if (signatures.length === 0) {
+            alert({{ _('free_sign_no_content')|tojson }});
+            return;
+        }
+
+        const button = this;
+        button.disabled = true;
+        button.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("submitting") }}...';
+
+        fetch(submitEndpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                signatures: signatures,
+                signer_name: '{{ distribution.signer_name if distribution else _("signer") }}',
+                distribution_id: '{{ distribution.id if distribution else "" }}'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = data.redirect_url || '/';
+            } else {
+                alert({{ _('signature_failed')|tojson }} + ': ' + data.message);
+                button.disabled = false;
+                button.innerHTML = '<i class="bi bi-check me-1"></i>{{ _("submit_signature") }}';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert({{ _('signature_failed_retry')|tojson }});
+            button.disabled = false;
+            button.innerHTML = '<i class="bi bi-check me-1"></i>{{ _("submit_signature") }}';
+        });
+    });
+
+    updateSubmitState();
+});
+</script>
+{% else %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let areas = {{ areas | tojson | safe }};
+    let signatures = {};
+    let currentAreaId = null;
+    let currentAreaType = null;
+    
+    // 检测是否为移动端
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    
+    const signatureModal = new bootstrap.Modal(document.getElementById('signatureModal'));
+    const canvas = document.getElementById('signature-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    // 初始化签名区域
+    initializeSignatureAreas();
+    
+    // 自动填充所有日期区域
+    autoFillDateAreas();
+    
+    // 初始化签名板
+    initializeSignaturePad();
+    
+    function initializeSignatureAreas() {
+        areas.forEach(area => {
+            const pageContainer = document.querySelector(`[data-page="${area.page_num}"] .page-container`);
+            if (pageContainer) {
+                createSignatureArea(area, pageContainer);
+            }
+        });
+        
+        updateSignatureProgress();
+    }
+    
+    function autoFillDateAreas() {
+        // 自动填充所有日期区域
+        const dateAreas = areas.filter(area => area.area_type === 'date');
+        dateAreas.forEach(area => {
+            fillCurrentDateTime(area);
+        });
+    }
+    
+    function createSignatureArea(area, container) {
+        const areaDiv = document.createElement('div');
+        const isDateArea = area.area_type === 'date';
+        
+        areaDiv.className = isDateArea ? 'date-area' : 'signature-area';
+        areaDiv.dataset.areaId = area.id;
+        
+        const label = document.createElement('div');
+        label.className = 'area-label' + (isDateArea ? ' date' : '');
+        label.textContent = area.label || (isDateArea ? '{{ _("date") }}' : '{{ _("signature") }}');
+        areaDiv.appendChild(label);
+        
+        // 获取PDF图片元素来计算缩放比例
+        const pdfImage = container.querySelector('.pdf-page-image');
+        if (pdfImage) {
+            // 等待图片加载完成后设置位置
+            if (pdfImage.complete) {
+                setAreaPosition();
+            } else {
+                pdfImage.addEventListener('load', setAreaPosition);
+            }
+        }
+        
+        function setAreaPosition() {
+            const pdfImage = container.querySelector('.pdf-page-image');
+            if (!pdfImage) return;
+            
+            // 获取图片的实际显示尺寸和位置
+            const imgRect = pdfImage.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            
+            // 计算图片在容器中的偏移量（当图片居中显示时）
+            const imgOffsetX = (container.clientWidth - pdfImage.clientWidth) / 2;
+            const imgOffsetY = (container.clientHeight - pdfImage.clientHeight) / 2;
+            
+            // 坐标是百分比值，需要转换为像素坐标
+            const pixelX = (area.x / 100) * pdfImage.clientWidth;
+            const pixelY = (area.y / 100) * pdfImage.clientHeight;
+            const pixelWidth = (area.width / 100) * pdfImage.clientWidth;
+            const pixelHeight = (area.height / 100) * pdfImage.clientHeight;
+            
+            areaDiv.style.left = (imgOffsetX + pixelX) + 'px';
+            areaDiv.style.top = (imgOffsetY + pixelY) + 'px';
+            areaDiv.style.width = pixelWidth + 'px';
+            areaDiv.style.height = pixelHeight + 'px';
+            
+            // 移动端优化：确保最小点击区域
+            const isMobile = window.innerWidth <= 768;
+            if (isMobile) {
+                const currentWidth = parseFloat(areaDiv.style.width);
+                const currentHeight = parseFloat(areaDiv.style.height);
+                const minWidth = window.innerWidth <= 480 ? 100 : 80;
+                const minHeight = window.innerWidth <= 480 ? 50 : 40;
+                
+                // 如果区域太小，扩大到最小尺寸并调整位置保持居中
+                if (currentWidth < minWidth) {
+                    const widthDiff = minWidth - currentWidth;
+                    areaDiv.style.width = minWidth + 'px';
+                    areaDiv.style.left = (parseFloat(areaDiv.style.left) - widthDiff / 2) + 'px';
+                }
+                
+                if (currentHeight < minHeight) {
+                    const heightDiff = minHeight - currentHeight;
+                    areaDiv.style.height = minHeight + 'px';
+                    areaDiv.style.top = (parseFloat(areaDiv.style.top) - heightDiff / 2) + 'px';
+                }
+            }
+            
+            // 点击事件 - 只有签名区域可点击，日期区域自动填充不可点击
+            if (!isDateArea) {
+                // 桌面端使用click事件
+                if (!isTouchDevice) {
+                    areaDiv.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        
+                        // 签名区域打开手写签名板
+                        openSignatureModal(area);
+                    });
+                }
+                
+                // 移动端使用触摸事件
+                if (isTouchDevice) {
+                    let touchStartTime = 0;
+                    
+                    areaDiv.addEventListener('touchstart', function(e) {
+                        e.preventDefault();
+                        touchStartTime = Date.now();
+                        // 添加触摸反馈
+                        areaDiv.style.transform = 'scale(0.95)';
+                        areaDiv.style.backgroundColor = 'rgba(0, 123, 255, 0.3)';
+                    }, { passive: false });
+                    
+                    areaDiv.addEventListener('touchend', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        
+                        const touchDuration = Date.now() - touchStartTime;
+                        
+                        // 恢复样式
+                        areaDiv.style.transform = '';
+                        areaDiv.style.backgroundColor = 'rgba(0, 123, 255, 0.1)';
+                        
+                        // 只有在短时间触摸时才认为是点击
+                        if (touchDuration < 1000) {
+                            openSignatureModal(area);
+                        }
+                    }, { passive: false });
+                    
+                    // 处理触摸取消
+                    areaDiv.addEventListener('touchcancel', function(e) {
+                        areaDiv.style.transform = '';
+                        areaDiv.style.backgroundColor = 'rgba(0, 123, 255, 0.1)';
+                    }, { passive: false });
+                }
+                
+                // 确保区域可见和可点击
+                areaDiv.style.pointerEvents = 'all';
+                areaDiv.style.zIndex = '1000';
+                areaDiv.style.position = 'absolute';
+            }
+            
+            // 监听窗口大小变化，重新计算位置
+            window.addEventListener('resize', setAreaPosition);
+        }
+        
+        const overlay = container.querySelector('.signature-overlay');
+        if (overlay) {
+            overlay.appendChild(areaDiv);
+        }
+    }
+    
+    function fillCurrentDateTime(area) {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth() + 1; // 月份从0开始，需要+1
+        const day = now.getDate();
+        
+        // 格式化为 YYYY/M/D 格式（不补零）
+        const dateString = `${year}/${month}/${day}`;
+        
+        // 创建签名数据
+        const signatureData = {
+            type: 'date',
+            display: dateString,
+            timestamp: now.toISOString()
+        };
+        
+        signatures[area.id] = signatureData;
+        updateSignatureArea(area.id, signatureData);
+        updateSignatureProgress();
+    }
+    
+    function openSignatureModal(area) {
+        currentAreaId = area.id;
+        currentAreaType = area.area_type;
+        document.getElementById('current-area-label').textContent = area.label || '{{ _("signature") }}';
+        
+        // 清除签名板
+        clearSignaturePad();
+        
+        // 如果已有签名，显示现有签名
+        if (signatures[area.id]) {
+            loadExistingSignature(signatures[area.id]);
+        }
+        
+        // 防止背景滚动
+        document.body.style.overflow = 'hidden';
+        document.body.style.position = 'fixed';
+        document.body.style.width = '100%';
+        
+        signatureModal.show();
+        
+        // 在modal显示后重新初始化canvas
+        setTimeout(() => {
+            const container = document.querySelector('.signature-canvas-container');
+            if (container) {
+                const rect = container.getBoundingClientRect();
+                
+                // 设置canvas尺寸为容器尺寸
+                canvas.width = rect.width - 4; // 减去边框宽度
+                canvas.height = rect.height - 4;
+                canvas.style.width = (rect.width - 4) + 'px';
+                canvas.style.height = (rect.height - 4) + 'px';
+                
+                // 设置绘图样式
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#000000';
+            }
+        }, 200); // 增加延迟确保modal动画完成
+    }
+    
+    // 关闭modal时恢复滚动
+    document.getElementById('signatureModal').addEventListener('hidden.bs.modal', function() {
+        document.body.style.overflow = '';
+        document.body.style.position = '';
+        document.body.style.width = '';
+    });
+    
+    function initializeSignaturePad() {
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        
+        // 简化canvas尺寸设置
+        function resizeCanvas() {
+            const container = document.querySelector('.signature-canvas-container');
+            if (!container) return;
+            
+            const rect = container.getBoundingClientRect();
+            
+            // 设置canvas尺寸为容器尺寸
+            canvas.width = rect.width - 4; // 减去边框宽度
+            canvas.height = rect.height - 4;
+            canvas.style.width = (rect.width - 4) + 'px';
+            canvas.style.height = (rect.height - 4) + 'px';
+            
+            // 设置绘图样式
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#000000';
+        }
+        
+        // 初始化canvas尺寸
+        setTimeout(resizeCanvas, 100); // 延迟确保modal完全显示
+        
+        // 窗口大小改变时重新调整canvas
+        window.addEventListener('resize', resizeCanvas);
+        
+        // 统一的坐标获取函数
+        function getEventPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            
+            if (e.touches && e.touches.length > 0) {
+                // 触摸事件
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                // 鼠标事件
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            
+            // 改进的坐标计算，考虑canvas的实际显示尺寸和内部尺寸的比例
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            const x = (clientX - rect.left) * scaleX;
+            const y = (clientY - rect.top) * scaleY;
+            
+            return [x, y];
+        }
+        
+        // 开始绘制
+        function startDrawing(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            isDrawing = true;
+            [lastX, lastY] = getEventPos(e);
+            
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+        }
+        
+        // 绘制过程
+        function draw(e) {
+            if (!isDrawing) return;
+            
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const [currentX, currentY] = getEventPos(e);
+            
+            // 设置绘制颜色
+            const selectedColor = document.querySelector('input[name="signature-color"]:checked').value;
+            switch(selectedColor) {
+                case 'black':
+                    ctx.strokeStyle = '#000000';
+                    break;
+                case 'blue':
+                    ctx.strokeStyle = '#1e40af';
+                    break;
+                case 'darkblue':
+                    ctx.strokeStyle = '#1e3a8a';
+                    break;
+                default:
+                    ctx.strokeStyle = '#000000';
+            }
+            
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            // 绘制线条
+            ctx.lineTo(currentX, currentY);
+            ctx.stroke();
+            
+            [lastX, lastY] = [currentX, currentY];
+        }
+        
+        // 停止绘制
+        function stopDrawing(e) {
+            if (isDrawing) {
+                e.preventDefault();
+                e.stopPropagation();
+                isDrawing = false;
+                ctx.beginPath();
+            }
+        }
+        
+        // 鼠标事件
+        canvas.addEventListener('mousedown', startDrawing, { passive: false });
+        canvas.addEventListener('mousemove', draw, { passive: false });
+        canvas.addEventListener('mouseup', stopDrawing, { passive: false });
+        canvas.addEventListener('mouseout', stopDrawing, { passive: false });
+        
+        // 触摸事件
+        canvas.addEventListener('touchstart', startDrawing, { passive: false });
+        canvas.addEventListener('touchmove', draw, { passive: false });
+        canvas.addEventListener('touchend', stopDrawing, { passive: false });
+        canvas.addEventListener('touchcancel', stopDrawing, { passive: false });
+    }
+    
+    // 清除画布
+    document.getElementById('clear-canvas').addEventListener('click', clearSignaturePad);
+    
+    function clearSignaturePad() {
+        // 清除整个canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    
+    // 确认签名
+    document.getElementById('confirm-signature').addEventListener('click', function() {
+        // 检查是否有绘制内容
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        let hasContent = false;
+        
+        // 检查是否有非透明像素（alpha > 0）
+        for (let i = 3; i < imageData.data.length; i += 4) {
+            const alpha = imageData.data[i];
+            
+            // 如果alpha值大于0，说明有内容
+            if (alpha > 0) {
+                hasContent = true;
+                break;
+            }
+        }
+        
+        if (!hasContent) {
+            alert('{{ _("please_sign_first") }}');
+            return;
+        }
+        
+        const signatureData = {
+            type: 'draw',
+            data: canvas.toDataURL('image/png')
+        };
+        
+        // 优化：一次签名完成所有未签名的位置填充
+        const unsignedSignatureAreas = areas.filter(area => 
+            area.area_type !== 'date' && 
+            !signatures[area.id]
+        );
+        
+        // 为所有未签名的区域填充签名
+        unsignedSignatureAreas.forEach(area => {
+            signatures[area.id] = signatureData;
+            updateSignatureArea(area.id, signatureData);
+        });
+        
+        updateSignatureProgress();
+        
+        // 恢复背景滚动
+        document.body.style.overflow = '';
+        document.body.style.position = '';
+        document.body.style.width = '';
+        
+        signatureModal.hide();
+        
+        // 检查是否所有签名都完成了
+        const allSignaturesComplete = Object.keys(signatures).length === areas.length;
+        
+        if (allSignaturesComplete) {
+            // 所有签名完成后，延迟一下让modal完全关闭，然后自动提交
+            setTimeout(() => {
+                // 显示提交提示
+                if (confirm('{{ _("all_signatures_completed_auto_submit") }}')) {
+                    document.getElementById('submit-signatures-compact').click();
+                } else {
+                    // 用户取消自动提交，显示提交按钮
+                    const submitButton = document.getElementById('submit-signatures-compact');
+                    submitButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    submitButton.classList.add('btn-pulse');
+                    setTimeout(() => {
+                        submitButton.classList.remove('btn-pulse');
+                    }, 3000);
+                }
+            }, 300);
+        }
+    });
+    
+    // 取消签名
+    document.getElementById('cancel-signature').addEventListener('click', function() {
+        // 恢复背景滚动
+        document.body.style.overflow = '';
+        document.body.style.position = '';
+        document.body.style.width = '';
+        
+        signatureModal.hide();
+    });
+    
+    function updateSignatureArea(areaId, signatureData) {
+        const areaDiv = document.querySelector(`[data-area-id="${areaId}"]`);
+        if (!areaDiv) return;
+        
+        // 添加已签名样式
+        areaDiv.classList.add('signed');
+        areaDiv.querySelector('.area-label').classList.add('signed');
+        
+        // 移除现有签名内容
+        const existingContent = areaDiv.querySelector('.signature-content');
+        if (existingContent) {
+            existingContent.remove();
+        }
+        
+        // 添加新签名内容
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'signature-content';
+        
+        if (signatureData.type === 'draw') {
+            const img = document.createElement('img');
+            img.src = signatureData.data;
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '100%';
+            contentDiv.appendChild(img);
+        } else if (signatureData.type === 'date') {
+            contentDiv.textContent = signatureData.display;
+            contentDiv.style.fontSize = '12px';
+            contentDiv.style.color = '#1e40af';
+            contentDiv.style.fontWeight = 'bold';
+            contentDiv.style.fontStyle = 'italic';
+            contentDiv.style.whiteSpace = 'nowrap';
+            contentDiv.style.overflow = 'hidden';
+            contentDiv.style.textOverflow = 'ellipsis';
+        }
+        
+        areaDiv.appendChild(contentDiv);
+    }
+    
+    function updateSignatureProgress() {
+        const totalAreas = areas.length;
+        const signedAreas = Object.keys(signatures).length;
+        
+        const statusText = document.getElementById('status-text');
+        const submitBtn = document.getElementById('submit-signatures-compact');
+        
+        if (signedAreas === 0) {
+            statusText.textContent = '{{ _("waiting_for_signature") }}';
+            statusText.className = 'text-muted';
+            submitBtn.disabled = true;
+        } else {
+            const progress = (signedAreas / totalAreas * 100).toFixed(0);
+            statusText.textContent = `${signedAreas}/${totalAreas} {{ _("signatures_completed") }} (${progress}%)`;
+            
+            if (signedAreas < totalAreas) {
+                statusText.className = 'text-warning';
+                submitBtn.disabled = true;
+            } else {
+                statusText.className = 'text-success';
+                submitBtn.disabled = false;
+            }
+        }
+    }
+    
+    // Sign Now按钮功能 - 打开签名模态框
+    document.getElementById('sign-now-btn').addEventListener('click', function() {
+        // 找到第一个未签名的签名区域
+        const unsignedAreas = areas.filter(area => area.area_type !== 'date' && !signatures[area.id]);
+        
+        if (unsignedAreas.length === 0) {
+            alert('{{ _("all_signatures_completed") }}');
+            return;
+        }
+        
+        // 打开第一个未签名区域的签名模态框
+        openSignatureModal(unsignedAreas[0]);
+    });
+    
+    // 提交签名 - 更新为新的按钮ID
+    document.getElementById('submit-signatures-compact').addEventListener('click', function() {
+        if (Object.keys(signatures).length < areas.length) {
+            alert('{{ _("please_complete_all_signatures") }}');
+            return;
+        }
+        
+        const button = this;
+        button.disabled = true;
+        button.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("submitting") }}...';
+        
+        // 准备提交数据
+        const submitData = {
+            signatures: Object.entries(signatures).map(([areaId, signatureData]) => ({
+                area_id: parseInt(areaId),
+                signature_data: JSON.stringify(signatureData)
+            })),
+            signer_name: '{{ distribution.signer_name if distribution else _("signer") }}',
+            distribution_id: '{{ distribution.id if distribution else "" }}'
+        };
+        
+        fetch(`/submit_signature/{{ session.id }}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify(submitData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // 跳转到签名完成页面
+                if (data.redirect_url) {
+                    window.location.href = data.redirect_url;
+                } else {
+                    // 回退到首页
+                    window.location.href = '/';
+                }
+            } else {
+                alert('{{ _("signature_failed") }}: ' + data.message);
+                button.disabled = false;
+                button.innerHTML = '<i class="bi bi-check me-2"></i>{{ _("submit_signature") }}';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ _("signature_failed_retry") }}');
+            button.disabled = false;
+            button.innerHTML = '<i class="bi bi-check me-2"></i>{{ _("submit_signature") }}';
+        });
+    });
+    
+    function loadExistingSignature(signatureData) {
+        if (signatureData.type === 'draw' && signatureData.data) {
+            const img = new Image();
+            img.onload = function() {
+                clearSignaturePad();
+                ctx.drawImage(img, 0, 0);
+            };
+            img.src = signatureData.data;
+        }
+    }
+});
+
+// 二维码相关功能
+function toggleQRCode() {
+    const popup = document.getElementById('qrCodePopup');
+    const hint = document.getElementById('qrCodeHint');
+    const isVisible = popup.style.display !== 'none';
+    
+    if (isVisible) {
+        popup.style.display = 'none';
+    } else {
+        popup.style.display = 'block';
+        generateQRCode();
+    }
+    
+    // 隐藏提示
+    hideQRCodeHint();
+}
+
+function showQRCodeHint() {
+    const hint = document.getElementById('qrCodeHint');
+    if (hint) {
+        hint.style.display = 'flex';
+    }
+}
+
+function hideQRCodeHint() {
+    const hint = document.getElementById('qrCodeHint');
+    if (hint) {
+        hint.style.display = 'none';
+    }
+}
+
+function generateQRCode() {
+    const qrImageContainer = document.getElementById('qrCodeImage');
+    const currentUrl = window.location.href;
+    
+    // 显示加载状态
+    qrImageContainer.innerHTML = `
+        <div class="loading-spinner">
+            <i class="bi bi-arrow-clockwise spin"></i>
+            <p>Generating QR code...</p>
+        </div>
+    `;
+    
+    // 生成二维码 - 使用当前页面的完整URL
+    fetch(`/api/qrcode/current?url=${encodeURIComponent(currentUrl)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to generate QR code');
+            }
+            return response.text();
+        })
+        .then(qrCodeData => {
+            // 显示二维码图片
+            qrImageContainer.innerHTML = `
+                <img src="${qrCodeData}" alt="QR Code" class="qr-image">
+            `;
+        })
+        .catch(error => {
+            console.error('QR code generation failed:', error);
+            // 显示错误状态
+            qrImageContainer.innerHTML = `
+                <div class="loading-spinner">
+                    <i class="bi bi-exclamation-triangle" style="color: #dc3545;"></i>
+                    <p style="color: #dc3545;">Generation failed</p>
+                </div>
+            `;
+        });
+}
+
+// 点击外部关闭二维码弹窗
+document.addEventListener('click', function(e) {
+    const popup = document.getElementById('qrCodePopup');
+    const toggle = document.querySelector('.qr-code-toggle');
+    const hint = document.getElementById('qrCodeHint');
+    
+    if (popup && popup.style.display !== 'none') {
+        if (!popup.contains(e.target) && !toggle.contains(e.target)) {
+            popup.style.display = 'none';
+        }
+    }
+    
+    // 点击任何地方都隐藏提示
+    if (hint && hint.style.display !== 'none') {
+        if (!hint.contains(e.target) && !toggle.contains(e.target)) {
+            hideQRCodeHint();
+        }
+    }
+});
+
+// 签名状态轮询功能
+let signatureStatusInterval = null;
+let isPolling = false;
+
+function startSignatureStatusPolling() {
+    if (isPolling) return;
+    
+    isPolling = true;
+    console.log('Starting signature status polling...');
+    
+    // 每3秒检查一次签名状态
+    signatureStatusInterval = setInterval(checkSignatureStatus, 3000);
+}
+
+function stopSignatureStatusPolling() {
+    if (signatureStatusInterval) {
+        clearInterval(signatureStatusInterval);
+        signatureStatusInterval = null;
+    }
+    isPolling = false;
+    console.log('Stopping signature status polling');
+}
+
+function checkSignatureStatus() {
+    const sessionId = '{{ session.id }}';
+    const distributionId = '{{ distribution.id if distribution else "" }}';
+    
+    // 构建检查URL
+    let checkUrl = `/api/signature_status/${sessionId}`;
+    if (distributionId) {
+        checkUrl += `?distribution_id=${distributionId}`;
+    }
+    
+    fetch(checkUrl)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                if (data.completed) {
+                    console.log('Signature completed detected, preparing to redirect...');
+                    stopSignatureStatusPolling();
+                    
+                    // 显示完成提示
+                    showSignatureCompletedNotification();
+                    
+                    // 延迟1秒后跳转，让用户看到提示
+                    setTimeout(() => {
+                        if (data.redirect_url) {
+                            window.location.href = data.redirect_url;
+                        } else {
+                            window.location.href = '/';
+                        }
+                    }, 1000);
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Failed to check signature status:', error);
+        });
+}
+
+function showSignatureCompletedNotification() {
+    // 创建完成通知
+    const notification = document.createElement('div');
+    notification.className = 'signature-completed-notification';
+    notification.innerHTML = `
+        <div class="notification-content">
+            <i class="bi bi-check-circle-fill text-success me-2"></i>
+            <span>Signature completed! Redirecting...</span>
+        </div>
+    `;
+    
+    // 添加到页面
+    document.body.appendChild(notification);
+    
+    // 3秒后移除通知
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.parentNode.removeChild(notification);
+        }
+    }, 3000);
+}
+
+// 检测是否为移动设备
+function isMobileDevice() {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+           window.innerWidth <= 768;
+}
+
+// 页面加载完成后开始轮询
+document.addEventListener('DOMContentLoaded', function() {
+    // 只在电脑端显示二维码提示
+    if (!isMobileDevice()) {
+        showQRCodeHint();
+        
+        // 10秒后自动隐藏提示
+        setTimeout(() => {
+            hideQRCodeHint();
+        }, 10000);
+    }
+    
+    // 延迟2秒开始轮询，避免页面刚加载时的干扰
+    setTimeout(() => {
+        startSignatureStatusPolling();
+    }, 2000);
+});
+
+// 页面卸载时停止轮询
+window.addEventListener('beforeunload', function() {
+    stopSignatureStatusPolling();
+});
+</script>
+{% endif %}
+{% endblock %}

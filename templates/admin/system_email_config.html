@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('system_email_config_title') }} - DocSign{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- 简化的管理界面 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-shield-gear me-2"></i>{{ _('system_email_config_management') }}
+                </h5>
+                <small class="text-muted">{{ _('set_existing_config_as_default') }}</small>
+            </div>
+            <div class="card-body">
+                <!-- 当前系统配置 -->
+                {% if system_config %}
+                <div class="alert alert-info">
+                    <h6><i class="bi bi-info-circle me-2"></i>{{ _('current_system_default_config') }}</h6>
+                    <p class="mb-1"><strong>{{ _('config_name') }}：</strong>{{ system_config.name }}</p>
+                    <p class="mb-1"><strong>{{ _('smtp_server') }}：</strong>{{ system_config.smtp_server }}:{{ system_config.smtp_port }}</p>
+                    <p class="mb-0"><strong>{{ _('sender') }}：</strong>{{ system_config.sender_name }} &lt;{{ system_config.sender_email }}&gt;</p>
+                </div>
+                {% else %}
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>{{ _('no_system_default_config') }}
+                </div>
+                {% endif %}
+                
+                <!-- 可用的用户配置列表 -->
+                <h6>{{ _('select_user_config_as_default') }}</h6>
+                {% if user_configs %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>{{ _('user') }}</th>
+                                <th>{{ _('config_name') }}</th>
+                                <th>{{ _('smtp_server') }}</th>
+                                <th>{{ _('sender') }}</th>
+                                <th>{{ _('operation') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for config in user_configs %}
+                            <tr>
+                                <td>{{ config.user.username }}</td>
+                                <td><strong>{{ config.name }}</strong></td>
+                                <td>{{ config.smtp_server }}:{{ config.smtp_port }}</td>
+                                <td>{{ config.sender_name }}<br>
+                                    <small class="text-muted">{{ config.sender_email }}</small>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-success" 
+                                                onclick="setAsSystemDefault({{ config.id }})">
+                                            <i class="bi bi-shield-check"></i> {{ _('set_as_default') }}
+                                        </button>
+                                        <button type="button" class="btn btn-outline-info" 
+                                                onclick="testUserConfig({{ config.id }})">
+                                            <i class="bi bi-send"></i> {{ _('test') }}
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-envelope-slash text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="text-muted mt-2">{{ _('no_user_email_configs') }}</h6>
+                    <p class="text-muted">{{ _('users_need_create_config_first') }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- 文件清理功能 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-trash me-2"></i>{{ _('file_cleanup_management') }}
+                </h5>
+                <small class="text-muted">{{ _('cleanup_old_signed_pdfs') }}</small>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    <strong>{{ _('note') }}：</strong>{{ _('cleanup_warning') }}
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6>{{ _('cleanup_old_signature_files') }}</h6>
+                        <p class="text-muted mb-0">{{ _('cleanup_description') }}</p>
+                    </div>
+                    <button type="button" class="btn btn-warning" onclick="cleanupFiles()">
+                        <i class="bi bi-trash me-1"></i>{{ _('start_cleanup') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 手动创建配置（保留原有功能） -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-plus-circle me-2"></i>{{ _('manual_create_system_config') }}
+                </h5>
+                <small class="text-muted">{{ _('manual_create_if_no_suitable_config') }}</small>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('config_name') }} *</label>
+                                {{ form.name(class="form-control") }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('smtp_server') }} *</label>
+                                {{ form.smtp_server(class="form-control") }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('port') }} *</label>
+                                {{ form.smtp_port(class="form-control") }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('username') }} *</label>
+                                {{ form.smtp_username(class="form-control") }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('password') }} *</label>
+                                {{ form.smtp_password(class="form-control") }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('sender_name') }} *</label>
+                                {{ form.sender_name(class="form-control") }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ _('sender_email') }} *</label>
+                                {{ form.sender_email(class="form-control") }}
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    {{ form.use_tls(class="form-check-input") }}
+                                    <label class="form-check-label">{{ _('use_tls_encryption') }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">{{ _('back') }}</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save me-1"></i>{{ _('create_system_config') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 设为系统默认配置
+function setAsSystemDefault(configId) {
+    if (confirm('{{ _("confirm_set_as_system_default") }}')) {
+        fetch('/admin/set_system_default', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+            },
+            body: JSON.stringify({ config_id: configId })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('{{ _("set_as_default_success") }}');
+                location.reload();
+            } else {
+                alert('{{ _("set_as_default_failed") }}：' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('{{ _("operation_failed") }}：' + error.message);
+        });
+    }
+}
+
+// 测试用户配置
+function testUserConfig(configId) {
+    const testEmail = prompt('{{ _("enter_test_email") }}：');
+    if (!testEmail) return;
+    
+    // 验证邮箱格式
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(testEmail)) {
+        alert('Please enter a valid email address');
+        return;
+    }
+    
+    // 显示加载状态
+    const button = event.target.closest('button');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Sending...';
+    button.disabled = true;
+    
+    fetch('/api/test_email_config', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+        },
+        body: JSON.stringify({
+            config_id: configId,
+            test_email: testEmail
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('{{ _("test_email_sent_success") }}');
+        } else {
+            alert('{{ _("test_email_sent_failed") }}：' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Test email sending error:', error);
+        alert('{{ _("test_failed") }}：网络错误或服务器异常');
+    })
+    .finally(() => {
+        // 恢复按钮状态
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+}
+
+// 清理旧文件
+function cleanupFiles() {
+    if (confirm('{{ _("confirm_cleanup_files") }}\n\n{{ _("cleanup_irreversible_warning") }}')) {
+        const button = event.target;
+        const originalText = button.innerHTML;
+        
+        // 显示加载状态
+        button.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>{{ _("cleaning_up") }}...';
+        button.disabled = true;
+        
+        fetch('/admin/cleanup_files', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('{{ _("cleanup_completed") }}\n' + data.message);
+            } else {
+                alert('{{ _("cleanup_failed") }}：' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('{{ _("cleanup_failed") }}：' + error.message);
+        })
+        .finally(() => {
+            // 恢复按钮状态
+            button.innerHTML = originalText;
+            button.disabled = false;
+        });
+    }
+}
+</script>
+{% endblock %} 

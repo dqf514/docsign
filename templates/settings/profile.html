@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('profile') }} - DocSign{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-person-circle me-2"></i>{{ _('profile') }}
+                </h5>
+                <small class="text-muted">{{ _('manage_personal_info') }}</small>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <!-- 基本信息 -->
+                    <div class="mb-4">
+                        <h5>{{ _('basic_info') }}</h5>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">{{ _('username') }}</label>
+                            <input type="text" class="form-control" value="{{ current_user.username }}" disabled>
+                            <small class="form-text text-muted">{{ _('username_cannot_change') }}</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            {{ form.display_name.label(class="form-label") }}
+                            {{ form.display_name(class="form-control", placeholder=_('display_name_placeholder')) }}
+                            {% if form.display_name.errors %}
+                                <div class="text-danger small mt-1">
+                                    {% for error in form.display_name.errors %}
+                                        <div>{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="form-text text-muted">{{ _('display_name_desc') }}</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            {{ form.email.label(class="form-label") }}
+                            {% if current_user.user_type == 'sso' %}
+                                <input type="email" class="form-control" value="{{ current_user.email }}" readonly>
+                                <small class="form-text text-muted">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    {{ _('sso_email_readonly_desc') }}
+                                </small>
+                            {% else %}
+                                {{ form.email(class="form-control") }}
+                                {% if form.email.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {% for error in form.email.errors %}
+                                            <div>{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <small class="form-text text-muted">{{ _('email_usage_desc') }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- 偏好设置 -->
+                    <div class="mb-4">
+                        <h5>{{ _('preferences') }}</h5>
+                        
+                        <div class="mb-3">
+                            {{ form.language.label(class="form-label") }}
+                            {{ form.language(class="form-select") }}
+                            {% if form.language.errors %}
+                                <div class="text-danger small mt-1">
+                                    {% for error in form.language.errors %}
+                                        <div>{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="form-text text-muted">{{ _('select_preferred_language') }}</small>
+                        </div>
+                    </div>
+
+                    <!-- 账户信息 -->
+                    <div class="mb-4">
+                        <h5>{{ _('account_info') }}</h5>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="info-item">
+                                    <label class="form-label text-muted">{{ _('registration_time') }}</label>
+                                    <p class="mb-0">{{ current_user.created_at.strftime('%Y年%m月%d日') }}</p>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-item">
+                                    <label class="form-label text-muted">{{ _('last_login') }}</label>
+                                    <p class="mb-0">
+                                        {% if current_user.last_login %}
+                                            {{ current_user.last_login.strftime('%Y年%m月%d日 %H:%M') }}
+                                        {% else %}
+                                            {{ _('first_login') }}
+                                        {% endif %}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 操作按钮 -->
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i>{{ _('return_dashboard') }}
+                        </a>
+                        <div>
+                            <a href="{{ url_for('password_settings') }}" class="btn btn-outline-warning me-2">
+                                <i class="bi bi-key me-1"></i>{{ _('change_password') }}
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg me-1"></i>{{ _('save_changes') }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- 危险操作区域 - 暂时隐藏，需要时重新启用 -->
+        <!--
+        <div class="card mt-4 border-danger">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-exclamation-triangle me-2"></i>{{ _('dangerous_operations') }}
+                </h5>
+            </div>
+            <div class="card-body">
+                <h6>{{ _('delete_account') }}</h6>
+                <p class="text-muted">
+                    {{ _('delete_account_warning') }}
+                </p>
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAccountModal">
+                    <i class="bi bi-trash me-1"></i>{{ _('delete_account') }}
+                </button>
+            </div>
+        </div>
+        -->
+    </div>
+</div>
+
+<!-- 删除账户确认模态框 - 暂时隐藏，需要时重新启用 -->
+<!--
+<div class="modal fade" id="deleteAccountModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>{{ _('confirm_delete_account') }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger">
+                    <strong>{{ _('warning') }}：</strong>{{ _('delete_account_permanent_warning') }}
+                </div>
+                <ul>
+                    <li>{{ _('delete_account_item_sessions') }}</li>
+                    <li>{{ _('delete_account_item_email_config') }}</li>
+                    <li>{{ _('delete_account_item_settings') }}</li>
+                    <li>{{ _('delete_account_item_records') }}</li>
+                </ul>
+                <p class="text-muted">
+                    {{ _('confirm_username_input') }} <strong>{{ current_user.username }}</strong> {{ _('to_confirm_delete') }}：
+                </p>
+                <input type="text" class="form-control" id="confirmUsername" placeholder="{{ _('enter_username_confirm') }}">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('cancel') }}</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteAccount" disabled>
+                    <i class="bi bi-trash me-1"></i>{{ _('confirm_delete') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+-->
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .info-item {
+        background-color: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+    }
+    
+    .info-item label {
+        font-size: 0.9rem;
+        margin-bottom: 5px;
+    }
+    
+    .info-item p {
+        font-weight: 500;
+        color: #495057;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<!-- 删除账户相关JavaScript - 暂时隐藏，需要时重新启用 -->
+<!--
+<script>
+    // 确认删除账户功能
+    document.getElementById('confirmUsername').addEventListener('input', function() {
+        const confirmBtn = document.getElementById('confirmDeleteAccount');
+        const currentUsername = '{{ current_user.username }}';
+        
+        if (this.value === currentUsername) {
+            confirmBtn.disabled = false;
+        } else {
+            confirmBtn.disabled = true;
+        }
+    });
+    
+    document.getElementById('confirmDeleteAccount').addEventListener('click', function() {
+        if (confirm('{{ _("confirm_delete_account_final") }}')) {
+            // 显示加载状态
+            this.disabled = true;
+            this.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>{{ _("deleting") }}...';
+            
+            // 获取CSRF令牌
+            const csrfToken = document.querySelector('meta[name=csrf-token]')?.getAttribute('content');
+            
+            // 发送删除请求
+            fetch('/api/delete_account', {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(csrfToken && { 'X-CSRFToken': csrfToken })
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    alert('{{ _("account_deleted") }}');
+                    window.location.href = '/';
+                } else {
+                    alert('{{ _("delete_failed") }}：' + (data.error || data.message || '{{ _("unknown_error") }}'));
+                    // 恢复按钮状态
+                    this.disabled = false;
+                    this.innerHTML = '<i class="bi bi-trash me-1"></i>{{ _("confirm_delete") }}';
+                }
+            })
+            .catch(error => {
+                console.error('{{ _("delete_account_error") }}:', error);
+                alert('{{ _("delete_failed") }}：' + error.message);
+                // 恢复按钮状态
+                this.disabled = false;
+                this.innerHTML = '<i class="bi bi-trash me-1"></i>{{ _("confirm_delete") }}';
+            });
+        }
+    });
+</script>
+-->
+{% endblock %} 

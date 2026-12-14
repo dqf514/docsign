@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('upload_title') }} - {{ _('app_name') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-area {
+        border: 2px dashed var(--primary-color);
+        padding: 40px;
+        text-align: center;
+        background: var(--light-bg);
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+    
+    .upload-area:hover {
+        border-color: #2c3e50;
+        background: #e7f3ff;
+    }
+    
+    .upload-area.dragover {
+        border-color: #28a745;
+        background: #e8f5e8;
+    }
+    
+    .upload-icon {
+        font-size: 4rem;
+        color: var(--primary-color);
+        margin-bottom: 20px;
+    }
+    
+    .file-input {
+        display: none;
+    }
+    
+    .upload-progress {
+        display: none;
+        margin-top: 20px;
+    }
+    
+    .upload-text {
+        color: var(--text-color);
+        font-weight: 500;
+    }
+    
+    .upload-hint {
+        color: var(--neutral-color);
+        font-size: 0.9rem;
+        margin-top: 10px;
+    }
+    
+    /* 进度条样式优化 */
+    .upload-progress {
+        transition: all 0.3s ease;
+    }
+    
+    .progress {
+        height: 8px;
+        border-radius: 4px;
+        background-color: #e9ecef;
+    }
+    
+    .progress-bar {
+        border-radius: 4px;
+        transition: width 0.3s ease;
+    }
+    
+    .progress-bar.bg-success {
+        background-color: #28a745 !important;
+    }
+    
+    #uploadPercentage {
+        font-size: 0.9rem;
+        min-width: 40px;
+        text-align: right;
+    }
+    
+    #uploadStatus {
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-cloud-upload me-2"></i>{{ _('upload_title') }}
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" id="uploadForm">
+                    {{ form.hidden_tag() }}
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">
+                            <i class="bi bi-cloud-upload"></i>
+                        </div>
+                        <h5>{{ _('drag_drop_hint') }}</h5>
+                        <p class="text-muted mb-3">{{ _('select_file') }}</p>
+                        <button type="button" class="btn btn-primary" id="selectFileBtn">
+                            <i class="bi bi-upload me-1"></i>{{ _('upload') }}
+                        </button>
+                        {{ form.file(id='fileInput', class='file-input', accept='.pdf', required=True) }}
+                    </div>
+                    
+                    <!-- 文件选择后的显示区域 -->
+                    <div id="fileDisplay" style="display: none;" class="mt-3 p-3 border rounded">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-file-earmark-pdf text-danger me-2" style="font-size: 2rem;"></i>
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1" id="fileName"></h6>
+                                <small class="text-muted" id="fileSize"></small>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFile()">
+                                <i class="bi bi-x-circle me-1"></i>{{ _('cancel') }}
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="upload-progress">
+                        <div class="progress mb-2">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 id="progressBar" 
+                                 role="progressbar" 
+                                 style="width: 0%" 
+                                 aria-valuenow="0" 
+                                 aria-valuemin="0" 
+                                 aria-valuemax="100">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted" id="uploadStatus">{{ _('uploading') }}...</span>
+                            <span class="text-primary fw-bold" id="uploadPercentage">0%</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="bi bi-info-circle me-1"></i>
+                            {{ _('supported_formats') }} | {{ _('max_file_size') }}
+                        </small>
+                    </div>
+                    
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const uploadForm = document.getElementById('uploadForm');
+    const uploadProgress = document.querySelector('.upload-progress');
+    
+    // 防抖变量
+    let isProcessing = false;
+    
+    // 文件拖拽功能
+    uploadArea.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+    
+    uploadArea.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+    });
+    
+    uploadArea.addEventListener('drop', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            handleFileAndUpload();
+        }
+    });
+    
+    // 文件选择处理 - 添加多种事件监听
+    fileInput.addEventListener('change', handleFileAndUpload);
+    fileInput.addEventListener('input', handleFileAndUpload);
+    
+    // 添加点击事件监听，确保文件选择对话框打开
+    document.getElementById('fileInput').addEventListener('click', function() {
+        console.log('File input clicked');
+    });
+    
+    // 文件选择按钮点击事件
+    document.getElementById('selectFileBtn').addEventListener('click', function() {
+        console.log('Select file button clicked');
+        fileInput.click();
+    });
+    
+    function handleFileAndUpload() {
+        // 防抖处理
+        if (isProcessing) {
+            console.log('File selection already processing, ignoring');
+            return;
+        }
+        
+        isProcessing = true;
+        console.log('handleFileAndUpload called');
+        const file = fileInput.files[0];
+        console.log('Selected file:', file);
+        
+        if (file) {
+            console.log('File details:', {
+                name: file.name,
+                type: file.type,
+                size: file.size
+            });
+            
+            // 验证文件类型 - 更严格的检查
+            const isValidPdf = file.type === 'application/pdf' || 
+                              file.name.toLowerCase().endsWith('.pdf');
+            
+            if (!isValidPdf) {
+                alert('{{ _("invalid_file_format") }}');
+                fileInput.value = '';
+                isProcessing = false;
+                return;
+            }
+            
+            // 验证文件大小 (10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                alert('{{ _("file_too_large") }}');
+                fileInput.value = '';
+                isProcessing = false;
+                return;
+            }
+            
+            // 显示文件信息
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+            document.getElementById('fileDisplay').style.display = 'block';
+            
+            // 显示上传进度
+            uploadProgress.style.display = 'block';
+            
+            // 使用XMLHttpRequest上传文件以获取进度
+            uploadFileWithProgress(file);
+            
+            console.log('File upload started');
+        } else {
+            console.log('No file selected');
+            isProcessing = false;
+        }
+    }
+    
+    function uploadFileWithProgress(file) {
+        const xhr = new XMLHttpRequest();
+        const formData = new FormData();
+        
+        // 添加CSRF token
+        const csrfToken = document.querySelector('input[name="csrf_token"]').value;
+        formData.append('csrf_token', csrfToken);
+        formData.append('file', file);
+        
+        // 上传进度事件
+        xhr.upload.addEventListener('progress', function(e) {
+            if (e.lengthComputable) {
+                const percentComplete = Math.round((e.loaded / e.total) * 100);
+                updateProgress(percentComplete, '{{ _("uploading") }}...');
+            }
+        });
+        
+        // 上传完成事件
+        xhr.addEventListener('load', function() {
+            if (xhr.status === 200) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    if (response.success) {
+                        updateProgress(100, '{{ _("upload_completed") }}');
+                        // 重定向到下一步
+                        setTimeout(() => {
+                            window.location.href = `/define_areas/${response.session_id}`;
+                        }, 1000);
+                    } else {
+                        updateProgress(0, '{{ _("upload_failed") }}');
+                        alert(response.error || '{{ _("upload_failed") }}');
+                        resetUploadState();
+                    }
+                } catch (e) {
+                    // 如果响应不是JSON，可能是HTML重定向，直接跳转
+                    window.location.href = xhr.responseURL;
+                }
+            } else {
+                updateProgress(0, '{{ _("upload_failed") }}');
+                alert('{{ _("upload_failed") }}');
+                resetUploadState();
+            }
+        });
+        
+        // 上传错误事件
+        xhr.addEventListener('error', function() {
+            updateProgress(0, '{{ _("upload_failed") }}');
+            alert('{{ _("upload_failed") }}');
+            resetUploadState();
+        });
+        
+        // 开始上传
+        xhr.open('POST', '/upload', true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.send(formData);
+    }
+    
+    function updateProgress(percentage, status) {
+        const progressBar = document.getElementById('progressBar');
+        const uploadPercentage = document.getElementById('uploadPercentage');
+        const uploadStatus = document.getElementById('uploadStatus');
+        
+        progressBar.style.width = percentage + '%';
+        progressBar.setAttribute('aria-valuenow', percentage);
+        uploadPercentage.textContent = percentage + '%';
+        uploadStatus.textContent = status;
+        
+        // 如果完成，移除动画
+        if (percentage === 100) {
+            progressBar.classList.remove('progress-bar-animated');
+            progressBar.classList.add('bg-success');
+        }
+    }
+    
+    function resetUploadState() {
+        isProcessing = false;
+        uploadProgress.style.display = 'none';
+        document.getElementById('fileDisplay').style.display = 'none';
+        fileInput.value = '';
+    }
+    
+    function clearFile() {
+        fileInput.value = '';
+        document.getElementById('fileDisplay').style.display = 'none';
+    }
+</script>
+{% endblock %} 

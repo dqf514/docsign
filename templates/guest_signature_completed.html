@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block guest_nav %}
+<nav class="navbar navbar-expand-lg">
+    <div class="container-custom d-flex align-items-center justify-content-between">
+        <a class="navbar-brand d-flex align-items-center mb-0" href="{{ url_for('guest_free_sign') }}">
+            <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" height="32" class="me-2">
+            Docs-Sign · FreeSign
+        </a>
+        <ul class="navbar-nav flex-row align-items-center gap-2 mb-0">
+            <li class="nav-item">
+                <div class="nav-link d-flex align-items-center py-0">
+                    <a href="{{ url_for('switch_language', lang='zh') }}" class="lang-btn {{ 'active' if get_lang() == 'zh' else '' }}">中文</a>
+                    <span class="lang-separator mx-1 text-white-50">|</span>
+                    <a href="{{ url_for('switch_language', lang='en') }}" class="lang-btn {{ 'active' if get_lang() == 'en' else '' }}">EN</a>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+{% endblock %}
+
+{% block title %}{{ _('guest_completed_title') }} - FreeSign{% endblock %}
+
+{% block extra_css %}
+<style>
+    .guest-done-actions .btn { min-height: 44px; }
+    .preview-frame-wrap {
+        display: none;
+        margin-top: 1rem;
+        border: 1px solid var(--border-color, #dee2e6);
+        border-radius: 8px;
+        overflow: hidden;
+        background: #f8f9fa;
+        min-height: 480px;
+    }
+    .preview-frame-wrap.is-open { display: block; }
+    .preview-frame-wrap iframe {
+        width: 100%;
+        height: 70vh;
+        min-height: 480px;
+        border: 0;
+        background: #fff;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4 mb-5">
+    <div class="col-lg-8">
+        <div class="card text-center shadow-sm">
+            <div class="card-body py-5 px-4">
+                <div class="text-success mb-3" style="font-size: 3rem;">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+                <h3 class="mb-2">{{ _('guest_completed_title') }}</h3>
+                <p class="text-muted mb-4">{{ _('guest_completed_desc') }}</p>
+
+                <div class="bg-light border rounded text-start p-3 mb-4">
+                    <div class="d-flex justify-content-between mb-2 gap-2">
+                        <span class="text-muted">{{ _('document') }}</span>
+                        <strong class="text-end">{{ document_name }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2 gap-2">
+                        <span class="text-muted">{{ _('signer') }}</span>
+                        <strong>{{ signer_name }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between gap-2">
+                        <span class="text-muted">{{ _('guest_completed_time') }}</span>
+                        <strong>{{ completion_time }}</strong>
+                    </div>
+                </div>
+
+                {% if download_url %}
+                <div class="guest-done-actions d-grid gap-2">
+                    <a id="download-btn" href="{{ download_url }}" class="btn btn-success btn-lg">
+                        <i class="bi bi-download me-2"></i>{{ _('guest_download_signed') }}
+                    </a>
+                    {% if preview_url %}
+                    <button type="button" class="btn btn-outline-primary btn-lg" id="preview-toggle-btn">
+                        <i class="bi bi-eye me-2"></i>{{ _('guest_preview_signed') }}
+                    </button>
+                    {% endif %}
+                    {% if can_resign %}
+                    <form method="POST" action="{{ resign_url }}" id="resign-form" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-warning btn-lg w-100" id="resign-btn">
+                            <i class="bi bi-arrow-counterclockwise me-2"></i>{{ _('guest_resign') }}
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+
+                {% if preview_url %}
+                <div class="preview-frame-wrap" id="preview-wrap">
+                    <iframe id="preview-frame" title="{{ _('guest_preview_signed') }}"></iframe>
+                </div>
+                {% endif %}
+                {% else %}
+                <div class="alert alert-warning mb-0">{{ _('guest_no_sign_yet_flash') }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    var previewBtn = document.getElementById('preview-toggle-btn');
+    var previewWrap = document.getElementById('preview-wrap');
+    var previewFrame = document.getElementById('preview-frame');
+    {% if preview_url %}
+    var previewUrl = {{ preview_url|tojson }};
+    if (previewBtn && previewWrap && previewFrame) {
+        previewBtn.addEventListener('click', function() {
+            var opening = !previewWrap.classList.contains('is-open');
+            if (opening) {
+                if (!previewFrame.getAttribute('src')) {
+                    previewFrame.src = previewUrl;
+                }
+                previewWrap.classList.add('is-open');
+                previewBtn.innerHTML = '<i class="bi bi-eye-slash me-2"></i>' + {{ _('guest_hide_preview')|tojson }};
+                previewWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                previewWrap.classList.remove('is-open');
+                previewBtn.innerHTML = '<i class="bi bi-eye me-2"></i>' + {{ _('guest_preview_signed')|tojson }};
+            }
+        });
+    }
+    {% endif %}
+
+    var resignForm = document.getElementById('resign-form');
+    if (resignForm) {
+        resignForm.addEventListener('submit', function(e) {
+            if (!confirm({{ _('guest_resign_confirm')|tojson }})) {
+                e.preventDefault();
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

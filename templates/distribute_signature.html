@@ -1,0 +1,1297 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('distribute_signature_title') }} - {{ session.session_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0">
+                        <i class="bi bi-people me-2"></i>{{ _('distribute_signature_title') }}
+                    </h5>
+                    <small class="text-muted">{{ _('document') }}：{{ get_filename_without_ext(session.filename) }}</small>
+                </div>
+                <!-- 二维码区域 -->
+                <div class="qr-code-container">
+                    <!-- 动态箭头提示 -->
+                    <div class="qr-code-hint" id="qrCodeHint">
+                        <div class="hint-arrow">
+                            <i class="bi bi-arrow-right"></i>
+                        </div>
+                        <div class="hint-text">
+                            <span>Click QR Code</span>
+                            <span>Use Mobile to Sign</span>
+                        </div>
+                    </div>
+                    
+                    <div class="qr-code-toggle" onclick="toggleQRCode()" title="Scan to Sign on Mobile">
+                        <i class="bi bi-qr-code"></i>
+                    </div>
+                    <div class="qr-code-popup" id="qrCodePopup" style="display: none;">
+                        <div class="qr-code-content">
+                            <div class="qr-code-header">
+                                <h6><i class="bi bi-mobile me-2"></i>Scan to Sign on Mobile</h6>
+                                <button type="button" class="btn-close" onclick="toggleQRCode()"></button>
+                            </div>
+                            <div class="qr-code-body">
+                                <div class="qr-code-image" id="qrCodeImage">
+                                    <div class="loading-spinner">
+                                        <i class="bi bi-arrow-clockwise spin"></i>
+                                        <p>Generating QR code...</p>
+                                    </div>
+                                </div>
+                                <div class="qr-code-text">
+                                    <p class="mb-2"><strong>Use your mobile device for better signing experience</strong></p>
+                                    <p class="small text-muted">Scan the QR code with your phone camera to open the signing page on your mobile device.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="distributeForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <!-- 签名人列表 -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6><i class="bi bi-person-plus me-2"></i>{{ _('signer_list') }} <span class="badge bg-primary" id="signer-count">1</span></h6>
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-outline-success btn-sm" onclick="addSigner()">
+                                    <i class="bi bi-plus me-1"></i>{{ _('add_signer') }}
+                                </button>
+                                <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#importModal">
+                                    <i class="bi bi-file-earmark-excel me-1"></i>Excel Import
+                                </button>
+                                <button type="button" class="btn btn-outline-warning btn-sm" onclick="clearAllSigners()">
+                                    <i class="bi bi-trash me-1"></i>{{ _('clear_all') }}
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- 表格形式的签名人列表 -->
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered" id="signersTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 60px;">No.</th>
+                                        <th style="width: 30%;">Name *</th>
+                                        <th style="width: 40%;">Email *</th>
+                                        <th style="width: 60px;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="signers-container">
+                                    <!-- 默认第一个签名人 -->
+                                    <tr class="signer-row" data-index="0">
+                                        <td class="text-center align-middle">
+                                            <span class="signer-number">1</span>
+                                        </td>
+                                        <td>
+                                            <div class="position-relative">
+                                                <input type="text" class="form-control form-control-sm" name="signer_name_0" id="signer_name_0" required placeholder="Enter name">
+                                                <!-- 用户搜索下拉框 -->
+                                                <div class="user-search-dropdown" id="userSearchDropdown_0" style="display: none;">
+                                                    <div class="search-loading" id="searchLoading_0" style="display: none;">
+                                                        <i class="bi bi-arrow-clockwise spin"></i>
+                                                        <span>Searching...</span>
+                                                    </div>
+                                                    <div class="search-results" id="searchResults_0"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <input type="email" class="form-control form-control-sm" name="signer_email_0" id="signer_email_0" required placeholder="Enter email address">
+                                        </td>
+                                        <td class="text-center align-middle">
+                                            <button type="button" class="btn btn-outline-danger btn-sm remove-signer" style="display: none;">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    
+                    <!-- 提示信息 -->
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>{{ _('info') }}：</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>{{ _('distribute_instruction_1') }}</li>
+                            <li>{{ _('distribute_instruction_2') }}</li>
+                            <li>{{ _('distribute_instruction_3') }}</li>
+                            <li>{{ _('distribute_instruction_4') }}</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('select_signature_type', session_id=session.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>{{ _('return_to_select_type') }}
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send me-2"></i>{{ _('create_and_distribute') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Excel导入模态框 -->
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="importModalLabel">
+                    <i class="bi bi-file-earmark-excel me-2"></i>Excel导入签名人
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="excel-file" class="form-label">Select Excel File</label>
+                    <input type="file" class="form-control" id="excel-file" accept=".xlsx,.xls,.csv" onchange="previewExcel()">
+                    <div class="form-text">
+                        支持Excel格式(.xlsx, .xls)和CSV格式(.csv)，文件应包含"姓名"和"邮件"两列
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="downloadTemplate()">
+                        <i class="bi bi-download me-1"></i>下载模板文件
+                    </button>
+                </div>
+                
+                <!-- 预览区域 -->
+                <div id="excelPreview" class="d-none">
+                    <h6>{{ _('preview_data') }}</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered" id="previewTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>{{ _('name_column') }}</th>
+                                    <th>{{ _('email_column') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- 预览数据将在这里显示 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('cancel_button') }}</button>
+                <button type="button" class="btn btn-primary" id="import-excel" onclick="importSigners()" disabled>
+                    <i class="bi bi-upload me-1"></i>{{ _('import_button') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let signerCount = 1; // 下一个签名人的索引，因为默认已有signer_name_0
+
+function addSigner() {
+    const tbody = document.getElementById('signers-container');
+    const newRow = document.createElement('tr');
+    newRow.className = 'signer-row';
+    newRow.setAttribute('data-index', signerCount);
+    
+    newRow.innerHTML = `
+        <td class="text-center align-middle">
+            <span class="signer-number">${signerCount + 1}</span>
+        </td>
+        <td>
+            <div class="position-relative">
+                <input type="text" class="form-control form-control-sm" name="signer_name_${signerCount}" id="signer_name_${signerCount}" required placeholder="Enter name">
+                <!-- 用户搜索下拉框 -->
+                <div class="user-search-dropdown" id="userSearchDropdown_${signerCount}" style="display: none;">
+                    <div class="search-loading" id="searchLoading_${signerCount}" style="display: none;">
+                        <i class="bi bi-arrow-clockwise spin"></i>
+                        <span>Searching...</span>
+                    </div>
+                    <div class="search-results" id="searchResults_${signerCount}"></div>
+                </div>
+            </div>
+        </td>
+        <td>
+            <input type="email" class="form-control form-control-sm" name="signer_email_${signerCount}" id="signer_email_${signerCount}" required placeholder="Enter email address">
+        </td>
+        <td class="text-center align-middle">
+            <button type="button" class="btn btn-outline-danger btn-sm remove-signer">
+                <i class="bi bi-trash"></i>
+            </button>
+        </td>
+    `;
+    
+    tbody.appendChild(newRow);
+    
+    // 初始化用户搜索功能
+    initUserSearch(signerCount);
+    
+    signerCount++;
+    updateSignerNumbers();
+    updateSignerCount();
+}
+
+function removeSigner(button) {
+    if (typeof button === 'number') {
+        // 如果传入的是索引，查找对应的元素
+        const signerRow = document.querySelector(`.signer-row[data-index="${button}"]`);
+        if (signerRow) {
+            signerRow.remove();
+        }
+    } else {
+        // 如果传入的是按钮元素
+        button.closest('.signer-row').remove();
+    }
+    updateSignerNumbers();
+    updateRemoveButtons();
+    updateSignerCount();
+}
+
+function updateSignerNumbers() {
+    const signerRows = document.querySelectorAll('.signer-row');
+    signerRows.forEach((row, index) => {
+        const numberSpan = row.querySelector('.signer-number');
+        if (numberSpan) {
+            numberSpan.textContent = index + 1;
+        }
+    });
+}
+
+function updateRemoveButtons() {
+    const signers = document.querySelectorAll('.signer-row');
+    signers.forEach((signer, index) => {
+        const removeBtn = signer.querySelector('.remove-signer');
+        if (removeBtn) {
+            if (signers.length === 1) {
+                removeBtn.style.display = 'none';
+            } else {
+                removeBtn.style.display = 'inline-block';
+            }
+        }
+    });
+}
+
+function updateSignerCount() {
+    const signerCountElement = document.getElementById('signer-count');
+    const signerCount = document.querySelectorAll('.signer-row').length;
+    
+    if (signerCountElement) {
+        signerCountElement.textContent = signerCount;
+    }
+}
+
+function clearAllSigners() {
+    if (!confirm('{{ _("confirm_clear_all_signers") }}')) {
+        return;
+    }
+    
+    const tbody = document.getElementById('signers-container');
+    if (tbody) {
+        // 保留第一个签名人，清空其内容
+        const firstSigner = tbody.querySelector('.signer-row');
+        if (firstSigner) {
+            const inputs = firstSigner.querySelectorAll('input');
+            inputs.forEach(input => input.value = '');
+        }
+        
+        // 删除其他签名人
+        const otherSigners = tbody.querySelectorAll('.signer-row:not(:first-child)');
+        otherSigners.forEach(signer => signer.remove());
+        
+        // 重置计数器
+        signerCount = 1;
+        updateSignerNumbers();
+        updateRemoveButtons();
+        updateSignerCount();
+    }
+}
+
+function downloadTemplate() {
+    // 创建CSV模板数据
+    const templateData = [
+        ['姓名', '邮件'],
+        ['张三', 'zhangsan@example.com'],
+        ['李四', 'lisi@example.com'],
+        ['王五', 'wangwu@example.com'],
+        ['赵六', 'zhaoliu@example.com'],
+        ['钱七', 'qianqi@example.com']
+    ];
+    
+    // 创建CSV格式的模板文件
+    const csvContent = templateData.map(row => row.join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '签名人导入模板.csv';
+    link.click();
+}
+
+function previewExcel() {
+    const fileInput = document.getElementById('excel-file');
+    const file = fileInput.files[0];
+    
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            let data = [];
+            
+            if (file.name.toLowerCase().endsWith('.csv')) {
+                // 处理CSV文件
+                const text = e.target.result;
+                const lines = text.split('\n');
+                data = lines.slice(1).filter(line => line.trim()).map(line => {
+                    const parts = line.split(',');
+                    return [parts[0]?.trim() || '', parts[1]?.trim() || ''];
+                });
+            } else {
+                // 对于Excel文件，这里简化处理，实际项目中建议使用SheetJS
+                alert('Excel file parsing requires additional library support, please use CSV format or contact administrator');
+                return;
+            }
+            
+            // 显示预览
+            const preview = document.getElementById('excelPreview');
+            const importBtn = document.getElementById('import-excel');
+            
+            if (preview) {
+                preview.classList.remove('d-none');
+            }
+            if (importBtn) {
+                importBtn.disabled = false;
+            }
+            
+            // 填充预览表格
+            const tbody = document.querySelector('#previewTable tbody');
+            if (tbody) {
+                tbody.innerHTML = '';
+                data.slice(0, 10).forEach(row => { // 只显示前10行
+                    if (row[0] && row[1]) { // 确保姓名和邮件都不为空
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${row[0]}</td>
+                            <td>${row[1]}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    }
+                });
+            }
+            
+            // 存储数据供导入使用
+            window.importData = data;
+            
+        } catch (error) {
+            alert('{{ _("file_format_error") }}');
+        }
+    };
+    
+    if (file.name.toLowerCase().endsWith('.csv')) {
+        reader.readAsText(file, 'utf-8');
+    } else {
+        reader.readAsArrayBuffer(file);
+    }
+}
+
+function importSigners() {
+    if (!window.importData) return;
+    
+    const tbody = document.getElementById('signers-container');
+    
+    // 清空现有签名人（保留第一个）
+    const otherSigners = tbody.querySelectorAll('.signer-row:not(:first-child)');
+    otherSigners.forEach(signer => signer.remove());
+    
+    // 清空第一个签名人的内容
+    const firstSigner = tbody.querySelector('.signer-row');
+    if (firstSigner) {
+        const inputs = firstSigner.querySelectorAll('input');
+        inputs.forEach(input => input.value = '');
+    }
+    
+    // 重置计数器
+    signerCount = 0;
+    
+    // 导入数据
+    window.importData.forEach((row, index) => {
+        if (row[0] && row[1]) { // 确保姓名和邮件都不为空
+            if (index === 0) {
+                // 使用第一行填充现有的第一个签名人
+                const firstRow = tbody.querySelector('.signer-row');
+                if (firstRow) {
+                    firstRow.querySelector(`input[name="signer_name_0"]`).value = row[0];
+                    firstRow.querySelector(`input[name="signer_email_0"]`).value = row[1];
+                }
+                signerCount = 1;
+            } else {
+                // 添加新的签名人
+                const newRow = document.createElement('tr');
+                newRow.className = 'signer-row';
+                newRow.setAttribute('data-index', signerCount);
+                
+                newRow.innerHTML = `
+                    <td class="text-center align-middle">
+                        <span class="signer-number">${signerCount + 1}</span>
+                    </td>
+                    <td>
+                        <input type="text" class="form-control form-control-sm" name="signer_name_${signerCount}" value="${row[0]}" required placeholder="Enter name">
+                    </td>
+                    <td>
+                        <input type="email" class="form-control form-control-sm" name="signer_email_${signerCount}" value="${row[1]}" required placeholder="Enter email address">
+                    </td>
+                    <td>
+                    </td>
+                    <td class="text-center align-middle">
+                        <button type="button" class="btn btn-outline-danger btn-sm remove-signer">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                `;
+                
+                tbody.appendChild(newRow);
+                signerCount++;
+            }
+        }
+    });
+    
+    updateSignerNumbers();
+    updateRemoveButtons();
+    updateSignerCount();
+    
+    // 关闭模态框
+    const modal = bootstrap.Modal.getInstance(document.getElementById('importModal'));
+    if (modal) {
+        modal.hide();
+    }
+    
+    // 清空文件输入和预览
+    const fileInput = document.getElementById('excel-file');
+    const preview = document.getElementById('excelPreview');
+    const importBtn = document.getElementById('import-excel');
+    
+    if (fileInput) fileInput.value = '';
+    if (preview) preview.classList.add('d-none');
+    if (importBtn) importBtn.disabled = true;
+    
+    // 清空导入数据
+    window.importData = null;
+}
+
+// 用户搜索功能类
+class UserSearch {
+    constructor(signerIndex) {
+        this.searchInput = document.getElementById(`signer_name_${signerIndex}`);
+        this.emailInput = document.getElementById(`signer_email_${signerIndex}`);
+        this.phoneInput = document.getElementById(`signer_phone_${signerIndex}`);
+        this.dropdown = document.getElementById(`userSearchDropdown_${signerIndex}`);
+        this.loading = document.getElementById(`searchLoading_${signerIndex}`);
+        this.results = document.getElementById(`searchResults_${signerIndex}`);
+        this.searchTimeout = null;
+        this.isSearching = false;
+        this.isAutoFilling = false;
+        
+        this.init();
+    }
+    
+    init() {
+        if (!this.searchInput) return;
+        
+        // 监听输入事件
+        this.searchInput.addEventListener('input', (e) => {
+            this.handleInput(e.target.value);
+        });
+        
+        // 监听焦点事件
+        this.searchInput.addEventListener('focus', () => {
+            if (this.searchInput.value.trim().length >= 2) {
+                this.showDropdown();
+            }
+        });
+        
+        // 点击外部关闭下拉框
+        document.addEventListener('click', (e) => {
+            if (!this.dropdown.contains(e.target) && e.target !== this.searchInput) {
+                this.hideDropdown();
+            }
+        });
+        
+        // 监听窗口滚动和大小变化，更新下拉框位置
+        window.addEventListener('scroll', () => {
+            if (this.dropdown.style.display === 'block') {
+                this.updateDropdownPosition();
+            }
+        });
+        
+        window.addEventListener('resize', () => {
+            if (this.dropdown.style.display === 'block') {
+                this.updateDropdownPosition();
+            }
+        });
+    }
+    
+    handleInput(value) {
+        const query = value.trim();
+        
+        // 如果正在自动填充，不进行搜索
+        if (this.isAutoFilling) {
+            return;
+        }
+        
+        // 清除之前的搜索定时器
+        if (this.searchTimeout) {
+            clearTimeout(this.searchTimeout);
+        }
+        
+        // 如果查询太短，隐藏下拉框
+        if (query.length < 2) {
+            this.hideDropdown();
+            return;
+        }
+        
+        // 延迟搜索，避免频繁请求
+        this.searchTimeout = setTimeout(() => {
+            this.searchUsers(query);
+        }, 300);
+    }
+    
+    async searchUsers(query) {
+        if (this.isSearching) return;
+        
+        this.isSearching = true;
+        this.showLoading();
+        
+        try {
+            const response = await fetch('/api/search_users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ query: query })
+            });
+            
+            if (!response.ok) {
+                throw new Error('Search failed');
+            }
+            
+            const data = await response.json();
+            if (data.success) {
+                this.displayResults(data.users);
+            } else {
+                this.showError(data.message || 'Search failed');
+            }
+            
+        } catch (error) {
+            console.error('User search error:', error);
+            this.showError('Search failed. Please try again.');
+        } finally {
+            this.isSearching = false;
+            this.hideLoading();
+        }
+    }
+    
+    showLoading() {
+        this.loading.style.display = 'flex';
+        this.results.innerHTML = '';
+        
+        // 计算输入框的位置
+        const inputRect = this.searchInput.getBoundingClientRect();
+        
+        // 设置fixed定位的位置
+        this.dropdown.style.display = 'block';
+        this.dropdown.style.position = 'fixed';
+        this.dropdown.style.top = (inputRect.bottom + window.scrollY) + 'px';
+        this.dropdown.style.left = inputRect.left + 'px';
+        this.dropdown.style.width = inputRect.width + 'px';
+    }
+    
+    hideLoading() {
+        this.loading.style.display = 'none';
+    }
+    
+    showDropdown() {
+        // 计算输入框的位置
+        const inputRect = this.searchInput.getBoundingClientRect();
+        
+        // 设置fixed定位的位置
+        this.dropdown.style.display = 'block';
+        this.dropdown.style.position = 'fixed';
+        this.dropdown.style.top = (inputRect.bottom + window.scrollY) + 'px';
+        this.dropdown.style.left = inputRect.left + 'px';
+        this.dropdown.style.width = inputRect.width + 'px';
+    }
+    
+    hideDropdown() {
+        this.dropdown.style.display = 'none';
+    }
+    
+    displayResults(users) {
+        if (users.length === 0) {
+            this.results.innerHTML = '<div class="search-no-results">No users found</div>';
+        } else {
+            this.results.innerHTML = users.map(user => `
+                <div class="search-result-item" onclick="selectUser(${this.getSignerIndex()}, ${JSON.stringify(user).replace(/"/g, '&quot;')})">
+                    <div class="search-result-name">${user.displayName}</div>
+                    <div class="search-result-email">${user.email}</div>
+                    ${user.businessPhones && user.businessPhones.length > 0 ? `<div class="search-result-phone">${user.businessPhones[0]}</div>` : ''}
+                </div>
+            `).join('');
+        }
+        
+        // 计算输入框的位置
+        const inputRect = this.searchInput.getBoundingClientRect();
+        
+        // 设置fixed定位的位置
+        this.dropdown.style.display = 'block';
+        this.dropdown.style.position = 'fixed';
+        this.dropdown.style.top = (inputRect.bottom + window.scrollY) + 'px';
+        this.dropdown.style.left = inputRect.left + 'px';
+        this.dropdown.style.width = inputRect.width + 'px';
+    }
+    
+    showError(message) {
+        this.results.innerHTML = `<div class="search-error">${message}</div>`;
+        
+        // 计算输入框的位置
+        const inputRect = this.searchInput.getBoundingClientRect();
+        
+        // 设置fixed定位的位置
+        this.dropdown.style.display = 'block';
+        this.dropdown.style.position = 'fixed';
+        this.dropdown.style.top = (inputRect.bottom + window.scrollY) + 'px';
+        this.dropdown.style.left = inputRect.left + 'px';
+        this.dropdown.style.width = inputRect.width + 'px';
+    }
+    
+    getSignerIndex() {
+        return this.searchInput.id.replace('signer_name_', '');
+    }
+    
+    updateDropdownPosition() {
+        if (this.dropdown.style.display === 'block') {
+            const inputRect = this.searchInput.getBoundingClientRect();
+            this.dropdown.style.top = (inputRect.bottom + window.scrollY) + 'px';
+            this.dropdown.style.left = inputRect.left + 'px';
+            this.dropdown.style.width = inputRect.width + 'px';
+        }
+    }
+}
+
+// 选择用户函数
+function selectUser(signerIndex, user) {
+    const searchInput = document.getElementById(`signer_name_${signerIndex}`);
+    const emailInput = document.getElementById(`signer_email_${signerIndex}`);
+    const phoneInput = document.getElementById(`signer_phone_${signerIndex}`);
+    const dropdown = document.getElementById(`userSearchDropdown_${signerIndex}`);
+    
+    // 设置自动填充标志
+    const userSearch = window.userSearchInstances && window.userSearchInstances[signerIndex];
+    if (userSearch) {
+        userSearch.isAutoFilling = true;
+    }
+    
+    searchInput.value = user.displayName;
+    emailInput.value = user.email || user.mail || user.userPrincipalName;
+    
+    if (phoneInput && user.businessPhones && user.businessPhones.length > 0) {
+        phoneInput.value = user.businessPhones[0];
+    }
+    
+    dropdown.style.display = 'none';
+    
+    // 触发change事件而不是input事件，避免重新搜索
+    searchInput.dispatchEvent(new Event('change', { bubbles: true }));
+    emailInput.dispatchEvent(new Event('change', { bubbles: true }));
+    if (phoneInput) {
+        phoneInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    
+    // 延迟重置自动填充标志
+    setTimeout(() => {
+        if (userSearch) {
+            userSearch.isAutoFilling = false;
+        }
+    }, 100);
+}
+
+// 初始化用户搜索功能
+function initUserSearch(signerIndex) {
+    if (!window.userSearchInstances) {
+        window.userSearchInstances = {};
+    }
+    window.userSearchInstances[signerIndex] = new UserSearch(signerIndex);
+}
+
+// 初始化
+document.addEventListener('DOMContentLoaded', function() {
+    // 初始化第一个签名人的用户搜索功能
+    initUserSearch(0);
+    
+    updateRemoveButtons();
+    updateSignerCount();
+    
+    // 删除签名人按钮事件（使用事件委托）
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.remove-signer')) {
+            removeSigner(e.target.closest('.remove-signer'));
+        }
+    });
+});
+</script>
+
+<style>
+/* 紧凑的表格样式 */
+#signersTable {
+    margin-bottom: 0;
+}
+
+#signersTable th {
+    background-color: #f8f9fa;
+    border-color: #dee2e6;
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 0.5rem 0.75rem;
+    vertical-align: middle;
+}
+
+#signersTable td {
+    padding: 0.4rem 0.75rem;
+    vertical-align: middle;
+    border-color: #dee2e6;
+}
+
+#signersTable .form-control-sm {
+    font-size: 0.875rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #ced4da;
+}
+
+#signersTable .form-control-sm:focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+/* 序号列样式 */
+.signer-number {
+    font-weight: 600;
+    color: #495057;
+}
+
+/* 操作按钮样式 */
+.remove-signer {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+}
+
+/* 表格响应式 */
+.table-responsive {
+    border-radius: 0.375rem;
+    border: 1px solid #dee2e6;
+}
+
+/* 签名人计数徽章 */
+#signer-count {
+    font-size: 0.75rem;
+}
+
+/* 按钮组样式 */
+.btn-group .btn-sm {
+    font-size: 0.875rem;
+    padding: 0.25rem 0.5rem;
+}
+
+/* 模态框表格样式 */
+#previewTable {
+    font-size: 0.875rem;
+}
+
+#previewTable th,
+#previewTable td {
+    padding: 0.5rem;
+}
+
+/* Bootstrap Icons 旋转动画 */
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* 用户搜索下拉框样式 */
+.user-search-dropdown {
+    position: fixed; /* 改为fixed定位，避免被表格容器限制 */
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    z-index: 1050; /* 提高z-index确保在表格上方显示 */
+    max-height: 200px;
+    overflow-y: auto;
+    min-width: 250px; /* 确保下拉框有足够宽度 */
+}
+
+.search-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.search-loading i {
+    margin-right: 8px;
+}
+
+.search-results {
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.search-result-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #f8f9fa;
+    transition: background-color 0.2s ease;
+}
+
+.search-result-item:hover {
+    background-color: #f8f9fa;
+}
+
+.search-result-item:last-child {
+    border-bottom: none;
+}
+
+.search-result-name {
+    font-weight: 500;
+    color: #212529;
+    margin-bottom: 2px;
+}
+
+.search-result-email {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+.search-result-phone {
+    font-size: 0.75rem;
+    color: #6c757d;
+    margin-top: 2px;
+}
+
+.search-no-results {
+    padding: 12px;
+    text-align: center;
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.search-error {
+    padding: 12px;
+    text-align: center;
+    color: #dc3545;
+    font-size: 0.875rem;
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+    #signersTable th,
+    #signersTable td {
+        padding: 0.3rem 0.5rem;
+        font-size: 0.8rem;
+    }
+    
+    .btn-sm {
+        font-size: 0.75rem;
+        padding: 0.2rem 0.4rem;
+    }
+}
+
+.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+</style>
+
+<script>
+// 防重复提交
+document.getElementById('distributeForm').addEventListener('submit', function(e) {
+    const submitBtn = this.querySelector('button[type="submit"]');
+    
+    // 防止重复提交
+    if (submitBtn.disabled) {
+        e.preventDefault();
+        return;
+    }
+    
+    // 禁用提交按钮，防止重复点击
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>Creating...';
+});
+</script>
+
+<style>
+/* 二维码相关样式 */
+.qr-code-container {
+    position: relative;
+}
+
+.qr-code-toggle {
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.qr-code-toggle:hover {
+    background-color: #e9ecef;
+    border-color: #007bff;
+    color: #007bff;
+}
+
+.qr-code-toggle i {
+    font-size: 18px;
+}
+
+/* 动态箭头提示样式 */
+.qr-code-hint {
+    position: absolute;
+    right: 50px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 20px;
+    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+    animation: pulseHint 2s ease-in-out infinite;
+    z-index: 1000;
+}
+
+.hint-arrow {
+    margin-right: 8px;
+    animation: bounceArrow 1.5s ease-in-out infinite;
+}
+
+.hint-arrow i {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.hint-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.hint-text span:first-child {
+    font-size: 11px;
+    opacity: 0.9;
+}
+
+.hint-text span:last-child {
+    font-weight: 600;
+}
+
+/* 箭头动画 */
+@keyframes bounceArrow {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    50% {
+        transform: translateX(5px);
+    }
+}
+
+/* 提示框脉冲动画 */
+@keyframes pulseHint {
+    0%, 100% {
+        transform: translateY(-50%) scale(1);
+        box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+    }
+    50% {
+        transform: translateY(-50%) scale(1.05);
+        box-shadow: 0 6px 16px rgba(0, 123, 255, 0.4);
+    }
+}
+
+.qr-code-popup {
+    position: absolute;
+    top: 50px;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    min-width: 280px;
+    max-width: 320px;
+}
+
+.qr-code-content {
+    padding: 0;
+}
+
+.qr-code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    border-bottom: 1px solid #e9ecef;
+    background-color: #f8f9fa;
+    border-radius: 8px 8px 0 0;
+}
+
+.qr-code-header h6 {
+    margin: 0;
+    color: #495057;
+    font-weight: 600;
+}
+
+.qr-code-header .btn-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #6c757d;
+    cursor: pointer;
+    padding: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-code-header .btn-close:hover {
+    color: #dc3545;
+}
+
+.qr-code-body {
+    padding: 20px;
+}
+
+.qr-code-image {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+.qr-code-image img {
+    max-width: 200px;
+    height: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+}
+
+.loading-spinner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    color: #6c757d;
+}
+
+.loading-spinner i {
+    font-size: 24px;
+    margin-bottom: 10px;
+}
+
+.loading-spinner p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.qr-code-text {
+    text-align: center;
+}
+
+.qr-code-text p {
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .qr-code-popup {
+        right: -50px;
+        min-width: 260px;
+    }
+    
+    .qr-code-hint {
+        right: 45px;
+        padding: 6px 10px;
+    }
+    
+    .hint-text {
+        font-size: 11px;
+    }
+    
+    .hint-text span:first-child {
+        font-size: 10px;
+    }
+    
+    .hint-arrow i {
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .qr-code-hint {
+        right: 40px;
+        padding: 4px 8px;
+    }
+    
+    .hint-text {
+        font-size: 10px;
+    }
+    
+    .hint-text span:first-child {
+        font-size: 9px;
+    }
+    
+    .hint-arrow i {
+        font-size: 12px;
+    }
+}
+</style>
+
+<script>
+// 二维码相关功能
+function toggleQRCode() {
+    const popup = document.getElementById('qrCodePopup');
+    const hint = document.getElementById('qrCodeHint');
+    const isVisible = popup.style.display !== 'none';
+    
+    if (isVisible) {
+        popup.style.display = 'none';
+    } else {
+        popup.style.display = 'block';
+        generateQRCode();
+    }
+    
+    // 隐藏提示
+    hideQRCodeHint();
+}
+
+function showQRCodeHint() {
+    const hint = document.getElementById('qrCodeHint');
+    if (hint) {
+        hint.style.display = 'flex';
+    }
+}
+
+function hideQRCodeHint() {
+    const hint = document.getElementById('qrCodeHint');
+    if (hint) {
+        hint.style.display = 'none';
+    }
+}
+
+function generateQRCode() {
+    const qrImageContainer = document.getElementById('qrCodeImage');
+    const currentUrl = window.location.href;
+    
+    // 显示加载状态
+    qrImageContainer.innerHTML = `
+        <div class="loading-spinner">
+            <i class="bi bi-arrow-clockwise spin"></i>
+            <p>Generating QR code...</p>
+        </div>
+    `;
+    
+    // 生成二维码 - 使用当前页面的完整URL
+    fetch(`/api/qrcode/current?url=${encodeURIComponent(currentUrl)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to generate QR code');
+            }
+            return response.text();
+        })
+        .then(qrCodeData => {
+            // 显示二维码图片
+            qrImageContainer.innerHTML = `
+                <img src="${qrCodeData}" alt="QR Code" class="qr-image">
+            `;
+        })
+        .catch(error => {
+            console.error('QR code generation failed:', error);
+            // 显示错误状态
+            qrImageContainer.innerHTML = `
+                <div class="loading-spinner">
+                    <i class="bi bi-exclamation-triangle" style="color: #dc3545;"></i>
+                    <p style="color: #dc3545;">Generation failed</p>
+                </div>
+            `;
+        });
+}
+
+// 检测是否为移动设备
+function isMobileDevice() {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+           window.innerWidth <= 768;
+}
+
+// 点击外部关闭二维码弹窗
+document.addEventListener('click', function(e) {
+    const popup = document.getElementById('qrCodePopup');
+    const toggle = document.querySelector('.qr-code-toggle');
+    const hint = document.getElementById('qrCodeHint');
+    
+    if (popup && popup.style.display !== 'none') {
+        if (!popup.contains(e.target) && !toggle.contains(e.target)) {
+            popup.style.display = 'none';
+        }
+    }
+    
+    // 点击任何地方都隐藏提示
+    if (hint && hint.style.display !== 'none') {
+        if (!hint.contains(e.target) && !toggle.contains(e.target)) {
+            hideQRCodeHint();
+        }
+    }
+});
+
+// 页面加载完成后显示提示
+document.addEventListener('DOMContentLoaded', function() {
+    // 只在电脑端显示二维码提示
+    if (!isMobileDevice()) {
+        showQRCodeHint();
+        
+        // 10秒后自动隐藏提示
+        setTimeout(() => {
+            hideQRCodeHint();
+        }, 10000);
+    }
+});
+</script>
+{% endblock %} 

@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('login_title') }} - Docs-Sign System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .login-container {
+        min-height: calc(100vh - 100px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        background: var(--light-bg);
+    }
+    
+    .login-card {
+        background: #ffffff;
+        border: 1px solid var(--border-color);
+        max-width: 500px;
+        width: 100%;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        border-radius: 8px;
+    }
+    
+    .login-header {
+        background: var(--primary-color);
+        color: #ffffff;
+        padding: 12px;
+        text-align: center;
+        border-bottom: 1px solid var(--border-color);
+        border-radius: 8px 8px 0 0;
+    }
+    
+    .login-logo {
+        max-width: 40px;
+        max-height: 40px;
+        width: auto;
+        height: auto;
+        margin: 0 auto 6px;
+        display: block;
+        background: #ffffff;
+        padding: 4px;
+        object-fit: contain;
+        border-radius: 4px;
+    }
+    
+    .system-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-bottom: 1px;
+        letter-spacing: -0.5px;
+    }
+    
+    .system-subtitle {
+        font-size: 0.75rem;
+        opacity: 0.9;
+        font-weight: 500;
+    }
+    
+    .login-body {
+        padding: 15px;
+    }
+    
+    .form-control {
+        border: 1px solid var(--border-color);
+        padding: 8px 12px;
+        font-size: 14px;
+        transition: border-color 0.2s ease;
+        border-radius: 4px;
+    }
+    
+    .form-control:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(52, 73, 94, 0.1);
+    }
+    
+    .btn-login {
+        background: var(--primary-color);
+        border: 1px solid var(--primary-color);
+        color: #ffffff;
+        font-weight: 600;
+        padding: 8px;
+        transition: background-color 0.2s ease;
+        border-radius: 4px;
+    }
+    
+    .btn-login:hover {
+        background: #2c3e50;
+        border-color: #2c3e50;
+        color: #ffffff;
+    }
+    
+    .sso-section {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-color);
+    }
+    
+    .btn-sso {
+        padding: 6px;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        border-radius: 4px;
+    }
+    
+    .register-link {
+        text-align: center;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-color);
+    }
+    
+    .register-link a {
+        color: var(--primary-color);
+        text-decoration: none;
+        font-weight: 600;
+    }
+    
+    .register-link a:hover {
+        color: #2c3e50;
+        text-decoration: underline;
+    }
+    
+    .captcha-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        position: relative;
+    }
+    
+    .captcha-image {
+        height: 36px;
+        border: 1px solid var(--border-color);
+        cursor: pointer;
+        border-radius: 4px;
+    }
+    
+    .captcha-refresh,
+    .captcha-size-toggle {
+        position: absolute;
+        right: 4px;
+        color: var(--neutral-color);
+        cursor: pointer;
+        font-size: 12px;
+        padding: 4px;
+        transition: color 0.2s ease;
+    }
+    
+    .captcha-refresh:hover,
+    .captcha-size-toggle:hover {
+        color: var(--primary-color);
+    }
+    
+    .captcha-size-toggle {
+        right: 22px;
+    }
+    
+    .form-check-input {
+        border: 1px solid var(--border-color);
+    }
+    
+    .form-check-input:checked {
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
+    }
+    
+    .form-check-label {
+        color: var(--text-color);
+        font-weight: 500;
+    }
+    
+    .text-danger {
+        color: var(--secondary-color) !important;
+    }
+    
+    .text-muted {
+        color: var(--neutral-color) !important;
+    }
+    
+    /* 响应式设计 */
+    @media (max-width: 576px) {
+        .login-container {
+            padding: 10px;
+        }
+        
+        .login-body {
+            padding: 15px;
+        }
+        
+        .login-header {
+            padding: 12px;
+        }
+        
+        .system-title {
+            font-size: 1.1rem;
+        }
+        
+        .login-logo {
+            max-width: 45px;
+            max-height: 45px;
+        }
+        
+        .form-control {
+            padding: 8px 12px;
+        }
+        
+        .btn-login {
+            padding: 8px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" class="login-logo">
+            <div class="system-title">Docs-Sign System</div>
+            <div class="system-subtitle">{{ _('login_title') }}</div>
+        </div>
+        <div class="login-body">
+            <form method="POST">
+                {{ form.hidden_tag() }}
+                
+                <div class="mb-2">
+                    <label for="{{ form.username.id }}" class="form-label">Username</label>
+                    {{ form.username(class="form-control", placeholder=_('username')) }}
+                    {% if form.username.errors %}
+                        <div class="text-danger small mt-1">
+                            {% for error in form.username.errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-2">
+                    <label for="{{ form.password.id }}" class="form-label">Password</label>
+                    {{ form.password(class="form-control", placeholder=_('password')) }}
+                    {% if form.password.errors %}
+                        <div class="text-danger small mt-1">
+                            {% for error in form.password.errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-2">
+                    <label for="{{ form.captcha.id }}" class="form-label">Captcha</label>
+                    <div class="captcha-container">
+                        {{ form.captcha(class="form-control", placeholder=_('captcha'), style="flex: 1;") }}
+                        <img id="captcha-image" src="{{ captcha_image }}" alt="{{ _('captcha') }}" class="captcha-image" onclick="refreshCaptcha()">
+                        <i class="bi bi-arrow-clockwise captcha-refresh" onclick="refreshCaptcha()" title="{{ _('refresh_captcha') }}"></i>
+                        <i class="bi bi-zoom-in captcha-size-toggle" onclick="toggleCaptchaSize()" title="Toggle captcha size"></i>
+                    </div>
+                    {% if form.captcha.errors %}
+                        <div class="text-danger small mt-1">
+                            {% for error in form.captcha.errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-3 form-check">
+                    {{ form.remember_me(class="form-check-input") }}
+                    <label class="form-check-label" for="{{ form.remember_me.id }}">
+                        {{ _('remember_me') }}
+                    </label>
+                </div>
+                
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-login">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>{{ _('login') }}
+                    </button>
+                </div>
+            </form>
+                
+            {% if sso_configs %}
+            <div class="sso-section">
+                <p class="text-muted mb-2 text-center">{{ _('or_login_with') }}</p>
+                <div class="d-grid gap-2">
+                    {% for config in sso_configs %}
+                        {% if config.provider == 'microsoft365' %}
+                            <a href="{{ url_for('sso_login', provider=config.provider) }}" class="btn btn-outline-primary btn-sso">
+                                <i class="bi bi-microsoft me-2"></i>Microsoft 365
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('sso_login', provider=config.provider) }}" class="btn btn-outline-secondary btn-sso">
+                                <i class="bi bi-shield-lock me-2"></i>SSO
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if registration_enabled %}
+            <div class="register-link">
+                <p class="text-muted mb-1">{{ _('dont_have_account') }}
+                <a href="{{ url_for('register') }}">{{ _('create_account') }}</a></p>
+            </div>
+            {% endif %}
+
+            <div class="register-link" style="margin-top: {% if registration_enabled %}0{% else %}10px{% endif %}; {% if not registration_enabled %}padding-top: 10px; border-top: 1px solid var(--border-color);{% endif %}">
+                <a href="{{ url_for('guest_free_sign') }}" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-pencil-square me-1"></i>FreeSign
+                </a>
+                <p class="text-muted small mt-2 mb-0">{{ _('guest_login_entry') }}</p>
+            </div>
+            
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Submit form on Enter key
+    document.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            document.querySelector('form').submit();
+        }
+    });
+</script>
+{% endblock %} 

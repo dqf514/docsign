@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Graph API Configuration - {{ _('app_name') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-pencil me-2"></i>Edit Graph API Configuration
+                    </h5>
+                    <div>
+                        <button type="button" class="btn btn-outline-info me-2" onclick="testConfig({{ graph_config.id }})">
+                            <i class="bi bi-play-circle me-2"></i>Test Configuration
+                        </button>
+                        {% if not graph_config.is_default %}
+                        <button type="button" class="btn btn-outline-warning" onclick="setDefault({{ graph_config.id }})">
+                            <i class="bi bi-star me-2"></i>Set as Default
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        
+                        <!-- 基本信息 -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    {{ form.name.label(class="form-label") }}
+                                    {{ form.name(class="form-control") }}
+                                    {% if form.name.errors %}
+                                        <div class="text-danger small">
+                                            {% for error in form.name.errors %}
+                                                <div>{{ error }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Status</label>
+                                    <div class="form-check">
+                                        {{ form.is_enabled(class="form-check-input") }}
+                                        {{ form.is_enabled.label(class="form-check-label") }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            {{ form.description.label(class="form-label") }}
+                            {{ form.description(class="form-control", rows="3") }}
+                            {% if form.description.errors %}
+                                <div class="text-danger small">
+                                    {% for error in form.description.errors %}
+                                        <div>{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <!-- Azure AD 配置 -->
+                        <h5 class="border-bottom pb-2 mb-3">Azure AD Configuration</h5>
+                        <div class="alert alert-info">
+                            <h6><i class="bi bi-info-circle me-2"></i>Configuration Instructions</h6>
+                            <p class="mb-2">Please obtain the following information from Azure Portal:</p>
+                            <ul class="mb-0">
+                                <li><strong>租户ID</strong>：在Azure AD的"概述"页面</li>
+                                <li><strong>客户端ID</strong>：在应用程序注册的"概述"页面</li>
+                                <li><strong>客户端密钥</strong>：在应用程序注册的"证书和密码"页面创建</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    {{ form.tenant_id.label(class="form-label") }}
+                                    {{ form.tenant_id(class="form-control", placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") }}
+                                    {% if form.tenant_id.errors %}
+                                        <div class="text-danger small">
+                                            {% for error in form.tenant_id.errors %}
+                                                <div>{{ error }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    {{ form.client_id.label(class="form-label") }}
+                                    {{ form.client_id(class="form-control", placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") }}
+                                    {% if form.client_id.errors %}
+                                        <div class="text-danger small">
+                                            {% for error in form.client_id.errors %}
+                                                <div>{{ error }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    {{ form.client_secret.label(class="form-label") }}
+                                    {{ form.client_secret(class="form-control", placeholder="Leave blank to keep unchanged") }}
+                                    {% if form.client_secret.errors %}
+                                        <div class="text-danger small">
+                                            {% for error in form.client_secret.errors %}
+                                                <div>{{ error }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                    <small class="text-muted">Leave blank to keep current secret unchanged</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 功能配置 -->
+                        <h5 class="border-bottom pb-2 mb-3">Feature Configuration</h5>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <div class="form-check">
+                                        {{ form.enable_user_search(class="form-check-input") }}
+                                        {{ form.enable_user_search.label(class="form-check-label") }}
+                                    </div>
+                                    <small class="text-muted">Enable Microsoft 365 user search functionality</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    {{ form.max_search_results.label(class="form-label") }}
+                                    {{ form.max_search_results(class="form-control") }}
+                                    {% if form.max_search_results.errors %}
+                                        <div class="text-danger small">
+                                            {% for error in form.max_search_results.errors %}
+                                                <div>{{ error }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                    <small class="text-muted">Maximum number of results returned per search</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    {{ form.search_timeout.label(class="form-label") }}
+                                    {{ form.search_timeout(class="form-control") }}
+                                    {% if form.search_timeout.errors %}
+                                        <div class="text-danger small">
+                                            {% for error in form.search_timeout.errors %}
+                                                <div>{{ error }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                    <small class="text-muted">Search request timeout in seconds</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 统计信息 -->
+                        <h5 class="border-bottom pb-2 mb-3">Usage Statistics</h5>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Usage Count</label>
+                                    <div class="form-control-plaintext">{{ graph_config.usage_count }} 次</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Last Used Time</label>
+                                    <div class="form-control-plaintext">
+                                        {% if graph_config.last_used_at %}
+                                            {{ graph_config.last_used_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                                        {% else %}
+                                            从未使用
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Last Error</label>
+                                    <div class="form-control-plaintext">
+                                        {% if graph_config.last_error %}
+                                            <span class="text-danger">{{ graph_config.last_error[:50] }}...</span>
+                                        {% else %}
+                                            <span class="text-success">No errors</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 权限配置 -->
+                        <div class="alert alert-warning">
+                            <h6><i class="bi bi-exclamation-triangle me-2"></i>权限配置</h6>
+                            <p class="mb-2">Please add the following Microsoft Graph API permissions for the application in Azure Portal:</p>
+                            <ul class="mb-2">
+                                <li><code>User.Read.All</code> - 读取所有用户的基本配置文件</li>
+                                <li><code>Directory.Read.All</code> - 读取目录数据</li>
+                            </ul>
+                            <p class="mb-0">
+                                <strong>配置步骤：</strong>
+                                <a href="https://portal.azure.com" target="_blank" class="btn btn-sm btn-outline-primary ms-2">
+                                    <i class="bi bi-box-arrow-up-right me-1"></i>打开Azure Portal
+                                </a>
+                            </p>
+                        </div>
+                        
+                        <!-- 默认配置 -->
+                        <div class="mb-3">
+                            <div class="form-check">
+                                {{ form.is_default(class="form-check-input") }}
+                                {{ form.is_default.label(class="form-check-label") }}
+                            </div>
+                            <small class="text-muted">Set as default configuration, system will prioritize this configuration</small>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('admin_graph_api') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>返回列表
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save me-2"></i>保存配置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 测试结果模态框 -->
+<div class="modal fade" id="testResultModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Test Results</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="testResultContent">
+                <!-- 测试结果内容 -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function testConfig(configId) {
+    const button = event.target.closest('button');
+    const originalContent = button.innerHTML;
+    button.innerHTML = '<i class="bi bi-arrow-clockwise spin"></i>';
+    button.disabled = true;
+    
+    fetch(`/admin/graph-api/${configId}/test`)
+        .then(response => response.json())
+        .then(data => {
+            const modal = new bootstrap.Modal(document.getElementById('testResultModal'));
+            const content = document.getElementById('testResultContent');
+            
+            if (data.success) {
+                content.innerHTML = `
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle me-2"></i>
+                        <strong>测试成功！</strong><br>
+                        ${data.message}
+                        ${data.access_token_length ? `<br>访问令牌长度: ${data.access_token_length} 字符` : ''}
+                    </div>
+                `;
+            } else {
+                content.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <strong>测试失败！</strong><br>
+                        ${data.message}
+                        ${data.errors ? `<br>错误详情: ${data.errors.join(', ')}` : ''}
+                    </div>
+                `;
+            }
+            
+            modal.show();
+        })
+        .catch(error => {
+            console.error('Test failed:', error);
+            alert('Test failed: ' + error.message);
+        })
+        .finally(() => {
+            button.innerHTML = originalContent;
+            button.disabled = false;
+        });
+}
+
+function setDefault(configId) {
+    if (!confirm('Are you sure you want to set this configuration as the default?')) {
+        return;
+    }
+    
+    fetch(`/admin/graph-api/${configId}/set-default`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Setup failed: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Setup failed:', error);
+        alert('Setup failed: ' + error.message);
+    });
+}
+</script>
+
+<style>
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}

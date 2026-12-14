@@ -1,0 +1,2225 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Ubuntu', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    min-height: 100vh;
+    padding: 10px;
+    color: #1d1d1f;
+    line-height: 1.47059;
+    font-weight: 400;
+    letter-spacing: -0.022em;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 18px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+.header {
+    background: white;
+    color: #1d1d1f;
+    padding: 20px 30px;
+    text-align: center;
+    transition: all 0.3s ease;
+    position: relative;
+    border-bottom: 1px solid #d2d2d7;
+}
+
+.header::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 30px;
+    transform: translateY(-50%);
+    background: url('/static/img/TPCLOGO.gif') no-repeat center;
+    background-size: contain;
+    width: 60px;
+    height: 40px;
+    opacity: 0.9;
+}
+
+.header-content {
+    position: relative;
+    z-index: 1;
+}
+
+.header.compact {
+    padding: 12px 30px;
+}
+
+.header h1 {
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    transition: all 0.3s ease;
+    letter-spacing: -0.003em;
+    color: #1d1d1f;
+}
+
+.header.compact h1 {
+    font-size: 20px;
+    margin-bottom: 0;
+}
+
+.header p {
+    font-size: 17px;
+    opacity: 0.7;
+    transition: all 0.3s ease;
+    font-weight: 400;
+    color: #86868b;
+}
+
+.header.compact p {
+    display: none;
+}
+
+.content {
+    padding: 30px;
+}
+
+.upload-section {
+    text-align: center;
+    margin-bottom: 30px;
+    transition: all 0.3s ease;
+}
+
+.upload-section.hidden {
+    display: none;
+}
+
+.upload-area {
+    border: 2px dashed #d2d2d7;
+    border-radius: 12px;
+    padding: 40px 20px;
+    background: #f5f5f7;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.upload-area:hover {
+    border-color: #007aff;
+    background: #f0f8ff;
+}
+
+.upload-area.dragover {
+    border-color: #007aff;
+    background: #e6f3ff;
+    transform: scale(1.02);
+}
+
+.upload-icon {
+    font-size: 48px;
+    color: #86868b;
+    margin-bottom: 16px;
+}
+
+.upload-text {
+    font-size: 17px;
+    color: #1d1d1f;
+    margin-bottom: 20px;
+    font-weight: 400;
+}
+
+.upload-text small {
+    color: #86868b;
+    font-size: 15px;
+    display: block;
+    margin-top: 8px;
+}
+
+.file-input {
+    display: none;
+}
+
+.btn {
+    background: #007aff;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin: 6px;
+    text-decoration: none;
+    display: inline-block;
+    min-height: 44px;
+    line-height: 1.2;
+}
+
+.btn:hover {
+    background: #0056b3;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+.btn:disabled {
+    background: #d2d2d7;
+    color: #86868b;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.btn-success {
+    background: #30d158;
+}
+
+.btn-success:hover {
+    background: #28a745;
+}
+
+.btn-danger {
+    background: #ff3b30;
+}
+
+.btn-danger:hover {
+    background: #dc3545;
+}
+
+.btn-warning {
+    background: #ff9500;
+    color: white;
+}
+
+.btn-warning:hover {
+    background: #e6850e;
+}
+
+.session-info {
+    background: #f2f2f7;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    border-left: 4px solid #30d158;
+    display: none;
+}
+
+.session-info.show {
+    display: block;
+}
+
+.session-info h4 {
+    color: #1d1d1f;
+    margin-bottom: 12px;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.share-url {
+    background: white;
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid #d2d2d7;
+    font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+    font-size: 15px;
+    word-break: break-all;
+    margin: 12px 0;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    user-select: all;
+}
+
+.share-url:hover {
+    border-color: #007aff;
+    background: #f0f8ff;
+}
+
+.copy-btn {
+    background: #30d158;
+    font-size: 15px;
+    padding: 8px 16px;
+}
+
+.mode-selector {
+    background: #f2f2f7;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.mode-selector h4 {
+    margin-bottom: 16px;
+    color: #1d1d1f;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.mode-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.mode-btn {
+    padding: 12px 20px;
+    border: 1px solid #d2d2d7;
+    background: white;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 15px;
+    font-weight: 400;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+}
+
+.mode-btn.active {
+    border-color: #007aff;
+    background: #007aff;
+    color: white;
+}
+
+.pdf-viewer {
+    display: none;
+    padding: 20px 0;
+}
+
+.pdf-viewer.show {
+    display: block;
+}
+
+/* Document viewer container */
+#pagesContainer {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+/* Mode indicator */
+.mode-indicator {
+    position: fixed;
+    top: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 999;
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    color: white;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 0.9em;
+    font-weight: 500;
+    box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+    transition: all 0.3s ease;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.mode-indicator.show {
+    opacity: 1;
+}
+
+.mode-indicator.area-mode {
+    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+}
+
+.mode-indicator.sign-mode {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+}
+
+.instructions {
+    background: #e8f5e8;
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    border-left: 4px solid #4caf50;
+}
+
+.instructions h4 {
+    color: #2e7d32;
+    margin-bottom: 8px;
+    font-size: 1em;
+}
+
+.instructions ul {
+    color: #388e3c;
+    margin-left: 15px;
+    font-size: 0.9em;
+}
+
+.instructions li {
+    margin-bottom: 3px;
+}
+
+.page-container {
+    position: relative;
+    margin: 30px auto;
+    border: 2px solid #007aff;
+    border-radius: 12px;
+    overflow: hidden;
+    background: white;
+    box-shadow: 0 4px 20px rgba(0, 122, 255, 0.15);
+    max-width: 90%;
+    width: fit-content;
+}
+
+.page-header {
+    background: #007aff;
+    color: white;
+    padding: 16px 24px;
+    border-bottom: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.page-image-container {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    background: #f5f5f7;
+    padding: 20px;
+}
+
+.page-image {
+    max-width: 100%;
+    max-height: 80vh;
+    height: auto;
+    display: block;
+    user-select: none;
+    border: 1px solid #d2d2d7;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+}
+
+.page-image:hover {
+    border-color: #007aff;
+    box-shadow: 0 4px 20px rgba(0, 122, 255, 0.2);
+}
+
+.page-image.area-mode {
+    cursor: crosshair;
+    border-color: #30d158;
+    box-shadow: 0 2px 10px rgba(48, 209, 88, 0.2);
+}
+
+.page-image.area-mode:hover {
+    border-color: #28a745;
+    box-shadow: 0 4px 20px rgba(48, 209, 88, 0.3);
+}
+
+.page-image.sign-mode {
+    cursor: pointer;
+    border-color: #007aff;
+    box-shadow: 0 2px 10px rgba(0, 122, 255, 0.2);
+}
+
+.page-image.sign-mode:hover {
+    border-color: #0056b3;
+    box-shadow: 0 4px 20px rgba(0, 122, 255, 0.3);
+}
+
+/* Signature area styles */
+.signature-area {
+    position: absolute;
+    border: 2px dashed #007aff;
+    background: rgba(0, 122, 255, 0.1);
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.signature-area:hover {
+    background: rgba(0, 122, 255, 0.2);
+    border-color: #0056b3;
+}
+
+.signature-area.signed {
+    border-color: #30d158;
+    background: rgba(48, 209, 88, 0.1);
+}
+
+.signature-area.signed:hover {
+    background: rgba(48, 209, 88, 0.2);
+}
+
+.area-label {
+    position: absolute;
+    top: -28px;
+    left: 0;
+    background: #007aff;
+    color: white;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.area-controls {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    gap: 6px;
+}
+
+.area-control-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+}
+
+.area-control-btn.delete {
+    background: #ff3b30;
+    color: white;
+}
+
+.area-control-btn.delete:hover {
+    background: #dc3545;
+    transform: scale(1.1);
+}
+
+/* Drawing area */
+.drawing-area {
+    position: absolute;
+    border: 2px solid #007aff;
+    background: rgba(0, 122, 255, 0.2);
+    pointer-events: none;
+}
+
+/* Signature modal */
+.signature-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.4);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    box-sizing: border-box;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+.signature-content {
+    background: white;
+    border-radius: 16px;
+    padding: 30px;
+    max-width: 600px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+}
+
+.signature-canvas {
+    border: 1px solid #d2d2d7;
+    border-radius: 8px;
+    cursor: crosshair;
+    display: block;
+    margin: 20px auto;
+    background: transparent;
+    max-width: 100%;
+    height: auto;
+}
+
+.signature-controls {
+    text-align: center;
+    margin-top: 24px;
+}
+
+.alert {
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 8px;
+    font-weight: 400;
+    font-size: 15px;
+}
+
+.alert-success {
+    background: #d1f2eb;
+    color: #0c5460;
+    border: 1px solid #30d158;
+}
+
+.alert-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #ff3b30;
+}
+
+.alert-info {
+    background: #cce7ff;
+    color: #004085;
+    border: 1px solid #007aff;
+}
+
+.loading {
+    text-align: center;
+    padding: 60px;
+}
+
+.spinner {
+    border: 3px solid #f2f2f7;
+    border-top: 3px solid #007aff;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 20px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.downloads-section {
+    background: #f2f2f7;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 30px;
+}
+
+.downloads-section h4 {
+    margin: 0 0 15px 0;
+    color: #333;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.wechat-download-notice {
+    margin-bottom: 15px;
+    padding: 8px 12px;
+    background-color: #f8f9fa;
+    border-left: 3px solid #007aff;
+    border-radius: 4px;
+}
+
+.wechat-download-notice small {
+    color: #666;
+    font-size: 12px;
+    line-height: 1.4;
+    display: block;
+}
+
+.download-item {
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.3s ease;
+}
+
+.download-item:hover {
+    border-color: #007aff;
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.1);
+}
+
+.download-info {
+    flex: 1;
+}
+
+.download-filename {
+    font-weight: 500;
+    color: #333;
+    margin-bottom: 4px;
+    word-break: break-word;
+}
+
+.download-time {
+    font-size: 0.85em;
+    color: #666;
+}
+
+.download-link {
+    background: #007aff;
+    color: white;
+    text-decoration: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.9em;
+    font-weight: 500;
+    transition: background 0.3s ease;
+    white-space: nowrap;
+}
+
+.download-link:hover {
+    background: #0056b3;
+    text-decoration: none;
+    color: white;
+}
+
+/* Footer styles */
+.footer {
+    text-align: center;
+    padding: 30px 20px;
+    color: #86868b;
+    font-size: 14px;
+    font-weight: 400;
+    border-top: 1px solid #d2d2d7;
+    margin-top: 40px;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+@media (max-width: 768px) {
+    .footer {
+        padding: 15px 20px;
+        font-size: 12px;
+        text-align: center;
+        color: #8e8e93;
+        border-top: 1px solid #e5e5ea;
+    }
+}
+
+/* Header content styles */
+.header-content {
+    text-align: center;
+}
+
+.header-content h1 {
+    margin: 0 0 12px 0;
+    font-size: 32px;
+    font-weight: 700;
+    color: #1d1d1f;
+    letter-spacing: -0.5px;
+}
+
+.header-content p {
+    margin: 0;
+    font-size: 17px;
+    color: #86868b;
+    font-weight: 400;
+}
+
+@media (max-width: 768px) {
+    .header-content h1 {
+        font-size: 28px;
+    }
+    
+    .header-content p {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 768px) {
+    .container {
+        margin: 5px;
+        border-radius: 12px;
+        padding-bottom: 120px; /* Space for bottom fixed content */
+    }
+    
+    .content {
+        padding: 20px;
+    }
+    
+    .mode-buttons {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .mode-btn {
+        width: 200px;
+    }
+
+    /* Mobile page container optimization */
+    .page-container {
+        margin: 20px auto;
+        max-width: 95%;
+        border-width: 1px;
+    }
+
+    .page-image-container {
+        padding: 15px;
+    }
+
+    .page-image {
+        max-height: 60vh;
+        border-width: 1px;
+    }
+
+    /* Mobile mode indicator */
+    .mode-indicator {
+        top: 70px;
+        font-size: 13px;
+        padding: 6px 15px;
+    }
+
+    /* Mobile document container */
+    #pagesContainer {
+        padding: 0 10px;
+    }
+
+    /* Mobile bottom fixed area */
+    .mobile-bottom-panel {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(255, 255, 255, 0.95);
+        border-top: 1px solid #d2d2d7;
+        padding: 15px;
+        z-index: 999;
+        box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+        max-height: 40vh;
+        overflow-y: auto;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+    }
+
+    /* Hide desktop session info and mode selector on mobile */
+    .session-info,
+    .mode-selector {
+        display: none !important;
+    }
+
+    /* Hide mobile signature area delete buttons */
+    .area-controls {
+        display: none !important;
+    }
+
+    /* Mobile signature modal optimization */
+    .signature-modal {
+        padding: 15px;
+    }
+
+    .signature-content {
+        padding: 24px;
+        margin: 0;
+        border-radius: 12px;
+        max-height: 90vh;
+    }
+
+    .signature-content h3 {
+        font-size: 20px;
+        margin-bottom: 20px;
+    }
+
+    /* Hide description and toggle on mobile */
+    .signature-description,
+    .canvas-background-toggle {
+        display: none !important;
+    }
+
+    .signature-canvas {
+        width: 100%;
+        max-width: calc(100vw - 60px);
+        height: auto;
+        margin: 20px auto;
+        border-radius: 8px;
+    }
+
+    .signature-controls {
+        margin-top: 20px;
+    }
+
+    .signature-controls .btn {
+        font-size: 15px;
+        padding: 12px 20px;
+        margin: 4px;
+    }
+}
+
+/* Desktop floating mode buttons */
+.desktop-floating-mode-buttons {
+    position: fixed;
+    top: 50%;
+    right: 30px;
+    transform: translateY(-50%);
+    z-index: 1000;
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+    background: rgba(255, 255, 255, 0.95);
+    padding: 20px 12px;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+    border: 1px solid #d2d2d7;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+.desktop-floating-mode-buttons.show {
+    display: flex;
+    animation: slideInRight 0.4s ease-out;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateY(-50%) translateX(100px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(-50%) translateX(0);
+        opacity: 1;
+    }
+}
+
+.desktop-floating-mode-btn {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    border: 1px solid #d2d2d7;
+    background: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.desktop-floating-mode-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #007aff;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.desktop-floating-mode-btn.active::before {
+    opacity: 1;
+}
+
+.desktop-floating-mode-btn.active {
+    border-color: #007aff;
+    color: white;
+    transform: scale(1.05);
+    box-shadow: 0 4px 20px rgba(0, 122, 255, 0.3);
+}
+
+.desktop-floating-mode-btn:hover {
+    transform: scale(1.08);
+    box-shadow: 0 6px 25px rgba(0,0,0,0.15);
+    border-color: #007aff;
+}
+
+.desktop-floating-mode-btn:hover::before {
+    opacity: 0.1;
+}
+
+.desktop-floating-mode-btn .btn-icon {
+    position: relative;
+    z-index: 1;
+    margin-bottom: 4px;
+}
+
+.desktop-floating-mode-btn .btn-text {
+    position: relative;
+    z-index: 1;
+    font-size: 11px;
+    font-weight: 500;
+    text-align: center;
+    line-height: 1;
+}
+
+/* Hide original mode selector on desktop */
+@media (min-width: 769px) {
+    .mode-selector {
+        display: none !important;
+    }
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+    .signature-panel-actions {
+        flex-direction: column;
+    }
+
+    .signature-panel-actions .btn {
+        width: 100%;
+    }
+}
+
+/* 脉冲动画 */
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.7);
+    }
+    50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 10px rgba(0, 122, 255, 0.3);
+    }
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(0, 122, 255, 0);
+    }
+}
+
+/* 移动端签名确认清单适配 */
+@media (max-width: 768px) {
+    .signature-confirmation-section {
+        padding: 16px;
+        margin-top: 20px;
+    }
+    
+    .signature-areas-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    
+    .signature-area-item {
+        padding: 10px 12px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .signature-area-info {
+        width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    
+    .signature-area-title {
+        font-size: 14px;
+    }
+    
+    .signature-area-actions {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .area-action-btn {
+        padding: 6px 10px;
+        font-size: 14px;
+        min-width: 36px;
+    }
+    
+    .confirmation-actions {
+        padding: 16px;
+    }
+    
+    .confirmation-actions .btn {
+        font-size: 14px;
+        padding: 12px 20px;
+    }
+    
+    .confirmation-note {
+        font-size: 13px;
+    }
+}
+
+/* QR code modal styles */
+.qrcode-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.8);
+    z-index: 1002;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    box-sizing: border-box;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+.qrcode-content {
+    background: white;
+    border-radius: 16px;
+    max-width: 450px;
+    width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+}
+
+.qrcode-header {
+    background: #007aff;
+    color: white;
+    padding: 15px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.qrcode-header h3 {
+    margin: 0;
+    font-size: 1.1em;
+}
+
+.qrcode-container {
+    padding: 25px;
+    text-align: center;
+}
+
+.qrcode-description {
+    margin-bottom: 20px;
+}
+
+.qrcode-description p {
+    margin: 5px 0;
+    color: #666;
+    font-size: 0.9em;
+    line-height: 1.4;
+}
+
+.qrcode-display {
+    margin: 20px 0;
+    min-height: 200px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 2px dashed #ddd;
+}
+
+.qrcode-display img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+.loading-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #666;
+}
+
+.loading-qr .spinner {
+    margin-bottom: 15px;
+}
+
+.qrcode-url {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+}
+
+.qrcode-url p {
+    margin: 0 0 10px 0;
+    color: #666;
+    font-size: 0.9em;
+}
+
+.qr-share-url {
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid #ddd;
+    font-family: monospace;
+    font-size: 0.8em;
+    word-break: break-all;
+    margin: 8px 0;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    user-select: all;
+}
+
+.qr-share-url:hover {
+    border-color: #4facfe;
+    background: #f0f8ff;
+}
+
+/* 移动端二维码模态框适配 */
+@media (max-width: 768px) {
+    .qrcode-content {
+        max-width: 95vw;
+        margin: 0;
+    }
+
+    .qrcode-container {
+        padding: 20px;
+    }
+
+    .qrcode-display {
+        min-height: 180px;
+    }
+
+    .qr-share-url {
+        font-size: 0.75em;
+        padding: 8px;
+    }
+}
+
+/* 桌面和移动端显示控制 */
+.desktop-only {
+    display: block;
+}
+
+.mobile-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .desktop-only {
+        display: none !important;
+    }
+
+    .mobile-only {
+        display: block;
+    }
+}
+
+/* 内联二维码样式 */
+.qrcode-display-inline {
+    width: 180px;
+    height: 180px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 2px dashed #ddd;
+    margin: 0 auto;
+}
+
+.qrcode-display-inline img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+.qrcode-display-inline .loading-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #666;
+}
+
+.qrcode-display-inline .loading-qr .spinner {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 10px;
+}
+
+/* 签名确认清单样式 */
+.signature-confirmation-section {
+    background: #f2f2f7;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 30px;
+    border-left: 4px solid #007aff;
+}
+
+.signature-confirmation-section h4 {
+    margin-bottom: 16px;
+    color: #1d1d1f;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.signature-areas-list {
+    margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+.signature-area-item {
+    background: white;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #d2d2d7;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.3s ease;
+}
+
+.signature-area-item:hover {
+    border-color: #007aff;
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.1);
+}
+
+.signature-area-item.completed {
+    border-color: #30d158;
+    background: #f0fff4;
+}
+
+.signature-area-item.completed:hover {
+    border-color: #28a745;
+    box-shadow: 0 2px 8px rgba(48, 209, 88, 0.1);
+}
+
+.signature-area-info {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.signature-area-title {
+    font-weight: 500;
+    color: #1d1d1f;
+    font-size: 15px;
+}
+
+.signature-area-status {
+    display: flex;
+    align-items: center;
+}
+
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    font-size: 16px;
+}
+
+.signature-area-actions {
+    display: flex;
+    align-items: center;
+}
+
+.area-action-btn {
+    padding: 8px 12px;
+    border: 1px solid #d2d2d7;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    color: #1d1d1f;
+    min-width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.area-action-btn:hover {
+    border-color: #007aff;
+    background: #f0f8ff;
+    color: #007aff;
+}
+
+.area-action-btn.sign-btn {
+    background: #007aff;
+    color: white;
+    border-color: #007aff;
+}
+
+.area-action-btn.sign-btn:hover {
+    background: #0056b3;
+    border-color: #0056b3;
+}
+
+.confirmation-actions {
+    text-align: center;
+    padding: 20px;
+    background: #e8f5e8;
+    border-radius: 8px;
+    border: 1px solid #30d158;
+}
+
+.confirmation-actions .btn {
+    font-size: 16px;
+    padding: 14px 28px;
+    margin-bottom: 12px;
+}
+
+.confirmation-note {
+    color: #2e7d32;
+    font-size: 14px;
+    margin: 0;
+    font-weight: 500;
+}
+
+/* 移动端样式优化 */
+@media (max-width: 768px) {
+    .signature-confirmation-section {
+        padding: 16px;
+        margin-top: 20px;
+    }
+    
+    .signature-areas-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    
+    .signature-area-item {
+        padding: 10px 12px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .signature-area-info {
+        width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    
+    .signature-area-title {
+        font-size: 14px;
+    }
+    
+    .signature-area-actions {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .area-action-btn {
+        padding: 6px 10px;
+        font-size: 14px;
+        min-width: 36px;
+    }
+    
+    .confirmation-actions {
+        padding: 16px;
+    }
+    
+    .confirmation-actions .btn {
+        font-size: 14px;
+        padding: 12px 20px;
+    }
+    
+    .confirmation-note {
+        font-size: 13px;
+    }
+}
+
+.color-picker {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.color-picker label {
+    font-size: 15px;
+    color: #86868b;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.color-picker input[type="range"] {
+    width: 200px;
+    margin: 0 auto;
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, 
+        rgb(0,0,0) 0%, 
+        rgb(30,58,138) 33%, 
+        rgb(0,138,0) 66%, 
+        rgb(200,0,0) 100%);
+    outline: none;
+    cursor: pointer;
+}
+
+.color-picker input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #007aff;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.color-picker input[type="range"]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #007aff;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.color-picker .range-values {
+    font-size: 12px;
+    color: #86868b;
+    margin-top: 4px;
+}
+
+/* Additional utility classes for inline styles */
+.hidden {
+    display: none;
+}
+
+.flex-container {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.flex-1 {
+    flex: 1;
+}
+
+.margin-top-10 {
+    margin-top: 10px;
+}
+
+.margin-left-10 {
+    margin-left: 10px;
+}
+
+.text-gray {
+    color: #666;
+}
+
+.qr-section {
+    width: 200px;
+    text-align: center;
+}
+
+.qr-title {
+    margin-bottom: 10px;
+}
+
+.qr-text-small {
+    font-size: 0.8em;
+}
+
+.qr-text-small-gray {
+    font-size: 0.8em;
+    color: #666;
+    margin-top: 8px;
+}
+
+.text-center-24 {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.canvas-toggle-section {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.canvas-toggle-label {
+    font-size: 15px;
+    color: #86868b;
+}
+
+.color-picker-section {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.color-picker-label {
+    font-size: 15px;
+    color: #86868b;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.color-indicator {
+    color: #1e3a8a;
+    font-weight: bold;
+}
+
+.color-range {
+    width: 200px;
+    margin: 0 auto;
+    display: block;
+}
+
+.color-range-labels {
+    font-size: 12px;
+    color: #86868b;
+    margin-top: 4px;
+}
+
+.color-range-left {
+    float: left;
+}
+
+.color-range-center {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.color-range-right {
+    float: right;
+}
+
+.clear-both {
+    clear: both;
+}
+
+.mobile-session-text {
+    font-size: 15px;
+}
+
+.mobile-copy-btn {
+    font-size: 13px;
+}
+
+.qr-image {
+    max-width: 160px;
+    height: auto;
+    border-radius: 8px;
+}
+
+.qr-error-container {
+    text-align: center;
+    color: #ff3b30;
+}
+
+.qr-error-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+}
+
+.qr-error-text {
+    font-size: 13px;
+    margin: 0;
+}
+
+.error-icon-large {
+    font-size: 3em;
+    color: #dc3545;
+    margin-bottom: 15px;
+}
+
+.error-title {
+    color: #dc3545;
+    margin-bottom: 10px;
+}
+
+.error-text {
+    color: #666;
+    margin-bottom: 20px;
+}
+
+.qr-image-large {
+    max-width: 200px;
+    height: auto;
+    border-radius: 8px;
+}
+
+.qr-error-icon-medium {
+    font-size: 2em;
+    color: #ff3b30;
+    margin-bottom: 10px;
+}
+
+.qr-error-text-red {
+    color: #ff3b30;
+    margin-bottom: 10px;
+}
+
+.qr-help-section {
+    background: #f0f8ff;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 10px 0;
+}
+
+.qr-help-text {
+    font-size: 15px;
+    color: #1d1d1f;
+    margin-bottom: 10px;
+}
+
+.qr-help-text-no-margin {
+    font-size: 15px;
+    color: #1d1d1f;
+}
+
+.qr-link {
+    color: #007aff;
+}
+
+.font-normal {
+    font-weight: normal;
+}
+
+.margin-bottom-12 {
+    margin-bottom: 12px;
+}
+
+/* Display utility classes */
+.show {
+    display: block !important;
+}
+
+.show-flex {
+    display: flex !important;
+}
+
+.hide {
+    display: none !important;
+}
+
+.visible {
+    visibility: visible;
+}
+
+.invisible {
+    visibility: hidden;
+}
+
+/* Area type selector styles */
+.area-type-selector {
+    background: #f2f2f7;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    text-align: center;
+    border-left: 4px solid #ff9500;
+}
+
+.area-type-selector h4 {
+    margin-bottom: 16px;
+    color: #1d1d1f;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.area-type-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.area-type-btn {
+    padding: 12px 20px;
+    border: 1px solid #d2d2d7;
+    background: white;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 15px;
+    font-weight: 400;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    min-width: 140px;
+    justify-content: center;
+}
+
+.area-type-btn.active {
+    border-color: #ff9500;
+    background: #ff9500;
+    color: white;
+}
+
+.area-type-btn:hover {
+    border-color: #ff9500;
+    background: rgba(255, 149, 0, 0.1);
+}
+
+.area-type-btn.active:hover {
+    background: #e6850e;
+}
+
+.area-type-description {
+    color: #86868b;
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.4;
+}
+
+/* Date area specific styles */
+.signature-area.date-area {
+    border-color: #ff9500;
+    background: rgba(255, 149, 0, 0.1);
+}
+
+.signature-area.date-area:hover {
+    background: rgba(255, 149, 0, 0.2);
+    border-color: #e6850e;
+}
+
+.signature-area.date-area .area-label {
+    background: #ff9500 !important;
+}
+
+.signature-area.date-area.signed {
+    border-color: #30d158;
+    background: rgba(48, 209, 88, 0.1);
+}
+
+.signature-area.date-area.signed:hover {
+    background: rgba(48, 209, 88, 0.2);
+}
+
+.signature-area.date-area.signed .area-label {
+    background: #30d158 !important;
+}
+
+/* Date content styles */
+.date-content {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 12px;
+    color: #1e3a8a;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    font-family: 'Times New Roman', 'Georgia', 'serif';
+    font-style: italic;
+    font-weight: 500;
+}
+
+@media (max-width: 768px) {
+    .area-type-buttons {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .area-type-btn {
+        width: 200px;
+    }
+}
+
+/* 气泡提示样式 */
+.signature-tooltip {
+    position: absolute;
+    background: #333;
+    color: white;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 1000;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.signature-tooltip.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.signature-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: #333;
+}
+
+.signature-tooltip.signature-tip {
+    background: #007aff;
+}
+
+.signature-tooltip.signature-tip::after {
+    border-top-color: #007aff;
+}
+
+.signature-tooltip.date-tip {
+    background: #ff9500;
+}
+
+.signature-tooltip.date-tip::after {
+    border-top-color: #ff9500;
+}
+
+/* 签名区域悬停效果增强 */
+.signature-area:not(.signed):hover {
+    animation: gentle-pulse 2s infinite;
+}
+
+@keyframes gentle-pulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.4);
+    }
+    50% {
+        transform: scale(1.02);
+        box-shadow: 0 0 0 8px rgba(0, 122, 255, 0.1);
+    }
+}
+
+.signature-area.date-area:not(.signed):hover {
+    animation: gentle-pulse-orange 2s infinite;
+}
+
+@keyframes gentle-pulse-orange {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(255, 149, 0, 0.4);
+    }
+    50% {
+        transform: scale(1.02);
+        box-shadow: 0 0 0 8px rgba(255, 149, 0, 0.1);
+    }
+}
+
+/* 右下角浮动二维码小部件 */
+.floating-qr-widget {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+    border: 1px solid #d2d2d7;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    overflow: hidden;
+    transition: all 0.3s ease;
+    width: 120px;
+}
+
+.floating-qr-widget:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.qr-widget-content {
+    padding: 12px;
+    text-align: center;
+}
+
+.qr-widget-title {
+    font-size: 10px;
+    font-weight: 600;
+    color: #1d1d1f;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.qr-widget-code {
+    width: 96px;
+    height: 96px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border: 1px solid #e5e5ea;
+    margin: 0 auto 8px auto;
+    overflow: hidden;
+}
+
+.qr-widget-code img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+
+.qr-widget-code .loading-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #666;
+}
+
+.qr-widget-code .loading-qr .spinner {
+    width: 20px;
+    height: 20px;
+    margin-bottom: 0;
+}
+
+.qr-widget-link {
+    font-size: 11px;
+    color: #007aff;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 4px;
+    transition: all 0.3s ease;
+    word-break: break-all;
+    line-height: 1.2;
+    font-weight: 500;
+}
+
+.qr-widget-link:hover {
+    background: rgba(0, 122, 255, 0.1);
+    color: #0056b3;
+}
+
+/* 复制成功提示 */
+.copy-success-toast {
+    position: fixed;
+    bottom: 160px;
+    right: 20px;
+    z-index: 1001;
+    background: #30d158;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 4px 20px rgba(48, 209, 88, 0.3);
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+}
+
+.copy-success-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+    .floating-qr-widget {
+        display: none !important;
+    }
+
+    .qr-widget-content {
+        padding: 8px;
+    }
+
+    .qr-widget-code {
+        width: 80px;
+        height: 80px;
+    }
+
+    .qr-widget-link {
+        font-size: 10px;
+    }
+
+    .copy-success-toast {
+        bottom: 80px;
+        right: 15px;
+        font-size: 12px;
+        padding: 8px 12px;
+    }
+}
+
+@media (max-width: 768px) {
+    .wechat-download-notice {
+        margin-bottom: 12px;
+        padding: 6px 10px;
+    }
+    
+    .wechat-download-notice small {
+        font-size: 11px;
+        line-height: 1.3;
+    }
+    
+    .downloads-section h4 {
+        font-size: 16px;
+        margin-bottom: 12px;
+    }
+}
+
+/* 签名完成通知弹窗样式 */
+.signature-notification-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.notification-content {
+    background: white;
+    border-radius: 16px;
+    padding: 0;
+    max-width: 480px;
+    width: 90%;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    animation: notificationSlideIn 0.3s ease-out;
+    overflow: hidden;
+}
+
+@keyframes notificationSlideIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9) translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.notification-header {
+    background: linear-gradient(135deg, #30d158 0%, #28a745 100%);
+    color: white;
+    padding: 20px 24px;
+    text-align: center;
+}
+
+.notification-header h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.notification-body {
+    padding: 24px;
+    text-align: center;
+}
+
+.notification-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    animation: notificationPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes notificationPulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+.notification-message {
+    margin-bottom: 20px;
+}
+
+.notification-message p {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    color: #1d1d1f;
+    line-height: 1.4;
+}
+
+.notification-filename {
+    font-size: 14px;
+    color: #86868b;
+    font-weight: 500;
+    background: #f5f5f7;
+    padding: 8px 12px;
+    border-radius: 8px;
+    display: inline-block;
+    max-width: 100%;
+    word-break: break-all;
+}
+
+.notification-actions {
+    padding: 0 24px 24px 24px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.notification-actions .btn {
+    flex: 1;
+    max-width: 140px;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.notification-actions .btn-success {
+    background: #30d158;
+    animation: notificationButtonPulse 2s ease-in-out infinite;
+}
+
+.notification-actions .btn-success:hover {
+    background: #28a745;
+    animation: none;
+}
+
+@keyframes notificationButtonPulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(48, 209, 88, 0);
+    }
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+    .notification-content {
+        max-width: 340px;
+        width: 95%;
+    }
+    
+    .notification-header {
+        padding: 16px 20px;
+    }
+    
+    .notification-header h3 {
+        font-size: 18px;
+    }
+    
+    .notification-body {
+        padding: 20px;
+    }
+    
+    .notification-icon {
+        font-size: 40px;
+        margin-bottom: 12px;
+    }
+    
+    .notification-message p {
+        font-size: 15px;
+    }
+    
+    .notification-filename {
+        font-size: 13px;
+        padding: 6px 10px;
+    }
+    
+    .notification-actions {
+        padding: 0 20px 20px 20px;
+        flex-direction: column;
+    }
+    
+    .notification-actions .btn {
+        max-width: none;
+        width: 100%;
+    }
+} 

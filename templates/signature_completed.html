@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signature Completed - TPC Docs-Sign System</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/5.1.3/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='vendor/font-awesome/6.0.0/css/all.min.css') }}" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #34495e;
+            --secondary-color: #e74c3c;
+            --success-color: #28a745;
+            --neutral-color: #6c757d;
+            --light-bg: #f8f9fa;
+            --text-color: #2c3e50;
+            --border-color: #dee2e6;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            background: var(--light-bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+            color: var(--text-color);
+            line-height: 1.5;
+        }
+        
+        .completion-container {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            padding: 60px 40px;
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            position: relative;
+        }
+        
+        .completion-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--success-color);
+        }
+        
+        .logo-container {
+            margin-bottom: 30px;
+        }
+        
+        .logo {
+            max-width: 120px;
+            height: auto;
+        }
+        
+        .success-icon {
+            font-size: 4rem;
+            color: var(--success-color);
+            margin-bottom: 20px;
+        }
+        
+        .completion-title {
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 15px;
+            line-height: 1.2;
+            letter-spacing: -0.5px;
+        }
+        
+        .completion-message {
+            font-size: 1.1rem;
+            color: var(--neutral-color);
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        
+        .signature-details {
+            background: var(--light-bg);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--success-color);
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+        
+        .detail-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .detail-label {
+            color: var(--neutral-color);
+            font-weight: 500;
+        }
+        
+        .detail-value {
+            color: var(--text-color);
+            font-weight: 600;
+        }
+        
+        .thank-you-message {
+            font-size: 1rem;
+            color: var(--neutral-color);
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .btn-custom {
+            padding: 12px 30px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.2s ease;
+            border: 1px solid;
+            cursor: pointer;
+        }
+        
+        .btn-primary-custom {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: #ffffff;
+        }
+        
+        .btn-primary-custom:hover {
+            background: #2c3e50;
+            border-color: #2c3e50;
+            color: #ffffff;
+        }
+        
+        .btn-secondary-custom {
+            background: var(--neutral-color);
+            border-color: var(--neutral-color);
+            color: #ffffff;
+        }
+        
+        .btn-secondary-custom:hover {
+            background: #5a6268;
+            border-color: #5a6268;
+            color: #ffffff;
+        }
+        
+        .footer-note {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--neutral-color);
+        }
+        
+        @media (max-width: 576px) {
+            .completion-container {
+                padding: 40px 20px;
+                margin: 10px;
+            }
+            
+            .completion-title {
+                font-size: 1.5rem;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn-custom {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="completion-container">
+        <div class="logo-container">
+            <img src="{{ url_for('static', filename='img/TPCLOGO.gif') }}" alt="TPC Logo" class="logo">
+        </div>
+        
+        <div class="success-icon">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        
+        <h1 class="completion-title">Signature Completed Successfully</h1>
+        
+        <p class="completion-message">
+            Your digital signature has been successfully submitted and recorded. 
+            Thank you for completing the document signing process.
+        </p>
+        
+        <div class="signature-details">
+            <div class="detail-item">
+                <span class="detail-label">Document:</span>
+                <span class="detail-value">{{ document_name }}</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Signer:</span>
+                <span class="detail-value">{{ signer_name }}</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Completed:</span>
+                <span class="detail-value">{{ completion_time }}</span>
+            </div>
+        </div>
+        
+        <p class="thank-you-message">
+            We appreciate your prompt response and cooperation in completing this document. 
+            Your signature has been securely processed and will be included in the final document.
+        </p>
+        
+        <div class="action-buttons">
+            <a href="javascript:window.close();" class="btn btn-custom btn-primary-custom">
+                <i class="fas fa-times me-2"></i>Close Window
+            </a>
+        </div>
+        
+        <div class="footer-note">
+            <p>This is an automated confirmation from TPC Docs-Sign System.</p>
+            <p>If you have any questions, please contact our support team.</p>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='vendor/bootstrap/5.1.3/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

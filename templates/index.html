@@ -1,0 +1,2603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docs E-Sign</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-custom">
+        <div class="header" id="header">
+            <div class="header-content">
+                <h1>Docs E-Sign</h1>
+                
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Upload section -->
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <div class="upload-text">
+                        Drag and drop files here or click to select files
+                        <small>Supports PDF format only</small>
+                    </div>
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select File</button>
+                    <input type="file" id="fileInput" class="file-input" accept=".pdf">
+                </div>
+            </div>
+
+            <!-- 模式选择器 -->
+            <div class="mode-selector hidden" id="modeSelector">
+                <h4>Select Operation Mode</h4>
+                <div class="mode-buttons">
+                    <div class="mode-btn active" data-mode="area" onclick="setMode('area')">
+                        🎯 Area
+                    </div>
+                    <div class="mode-btn" data-mode="sign" onclick="setMode('sign')">
+                        ✍️ Signature
+                    </div>
+                </div>
+            </div>
+
+            <!-- 说明文字 -->
+            <div class="instructions hidden" id="instructions">
+                <h4 id="instructionTitle">📋 Operation Instructions</h4>
+                <ul id="instructionList">
+                    <li>In area mode, drag the mouse on the document to define the signature area</li>
+                    <li>You can define multiple signature areas, each showing a dotted border</li>
+                    <li>After switching to signature mode, click on the signature area to sign</li>
+                    <li>The signature will automatically adjust to fit the specified area</li>
+                </ul>
+            </div>
+            
+            <!-- PDF/图片查看器 -->
+            <div class="pdf-viewer" id="pdfViewer">
+                <div id="pagesContainer"></div>
+            </div>
+
+            <!-- 模式提示标签 -->
+            <div class="mode-indicator" id="modeIndicator">
+                🎯 Current Mode: Area Mode
+            </div>
+
+            <!-- 下载区域 -->
+            <div class="downloads-section hidden" id="downloadsSection">
+                <h4>📥 Completed Signatures</h4>
+                <div class="wechat-download-notice">
+                    <small>If you are using WeChat browser, please click the "..." menu in the top right corner and select "Open in Default Browser" to download files properly.</small>
+                </div>
+                <div id="downloadsList"></div>
+            </div>
+
+            <!-- 签名确认清单 -->
+            <div class="signature-confirmation-section hidden" id="signatureConfirmationSection">
+                <h4>📋 Signature Confirmation List</h4>
+                <div id="signatureAreasList" class="signature-areas-list"></div>
+            </div>
+
+            <!-- 加载提示 -->
+            <div class="loading hidden" id="loading">
+                <div class="spinner"></div>
+                <p>Processing, please wait...</p>
+            </div>
+
+            <!-- 提示信息 -->
+            <div id="alertContainer"></div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="footer">
+            TPC China © 2025
+        </div>
+    </div>
+
+    <!-- Signature modal -->
+    <div class="signature-modal" id="signatureModal">
+        <div class="signature-content">
+            <h3 class="text-center-24">✍️ Please draw your signature below</h3>
+            <div class="canvas-toggle-section">
+                <label class="canvas-toggle-label">
+                    <input type="checkbox" id="showCanvasBackground" onchange="toggleCanvasBackground()" checked>
+                    Show helper background (for drawing reference only)
+                </label>
+            </div>
+            <div class="color-picker-section">
+                <label class="color-picker-label">
+                    Signature color: <span class="color-indicator">●</span>
+                </label>
+                <input type="range" id="signatureColor" min="0" max="255" value="0" oninput="updateSignatureColor()" 
+                       class="color-range">
+                <div class="color-range-labels">
+                    <span class="color-range-left">Black</span>
+                    <span class="color-range-center">Blue/Green</span>
+                    <span class="color-range-right">Red</span>
+                    <span class="clear-both"></span>
+                </div>
+            </div>
+            <canvas id="signatureCanvas" class="signature-canvas" width="500" height="300"></canvas>
+            <div class="signature-controls">
+                <button class="btn btn-warning" onclick="clearSignature()">Clear</button>
+                <button class="btn btn-success" onclick="saveSignature()">Confirm</button>
+                <button class="btn" onclick="closeSignatureModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Desktop floating mode buttons -->
+    <div class="desktop-floating-mode-buttons" id="desktopFloatingModeButtons">
+        <div class="desktop-floating-mode-btn active" data-mode="area" data-area-type="signature" onclick="toggleAreaType()" title="Click to switch between signature and date areas">
+            <div class="btn-icon">✍️</div>
+            <div class="btn-text">Signature Area</div>
+        </div>
+        <div class="desktop-floating-mode-btn" data-mode="sign" onclick="setMode('sign')" title="Sign mode">
+            <div class="btn-icon">✍️</div>
+            <div class="btn-text">Sign Mode</div>
+        </div>
+        <div class="desktop-floating-mode-btn" onclick="showQRCode()" title="Mobile scan to sign">
+            <div class="btn-icon">📱</div>
+            <div class="btn-text">Mobile Sign</div>
+        </div>
+    </div>
+
+    <!-- Mobile bottom panel -->
+    <div class="mobile-bottom-panel hidden" id="mobileBottomPanel">
+    </div>
+
+    <!-- 右下角浮动二维码小部件 -->
+    <div class="floating-qr-widget" id="floatingQrWidget" style="display: none;">
+        <div class="qr-widget-content">
+            <div class="qr-widget-title">Scan to Sign</div>
+            <div class="qr-widget-code" id="qrWidgetCode">
+                <div class="loading-qr">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+            <div class="qr-widget-link" id="qrWidgetLink" onclick="copyShareLink()">
+                Share Link
+            </div>
+        </div>
+    </div>
+
+    <!-- 复制成功提示 -->
+    <div class="copy-success-toast" id="copySuccessToast">
+        ✅ 链接已复制到剪贴板
+    </div>
+
+    <!-- QR code modal -->
+    <div class="qrcode-modal" id="qrcodeModal">
+        <div class="qrcode-content">
+            <div class="qrcode-header">
+                <h3>📱 Mobile Scan to Sign</h3>
+                <button class="close-btn" onclick="closeQRCodeModal()">✕</button>
+            </div>
+            <div class="qrcode-container">
+                <div class="qrcode-description">
+                    <p>Scan the QR code below with your mobile device to sign on your phone</p>
+                    <p>Mobile touch signing is more natural and smooth than mouse signing</p>
+                </div>
+                <div class="qrcode-display" id="qrcodeDisplay">
+                    <div class="loading-qr">
+                        <div class="spinner"></div>
+                        <p>Generating QR code...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 签名完成通知弹窗 -->
+    <div class="signature-notification-modal" id="signatureNotificationModal">
+        <div class="notification-content">
+            <div class="notification-header">
+                <h3>🎉 签名完成通知</h3>
+            </div>
+            <div class="notification-body">
+                <div class="notification-icon">✅</div>
+                <div class="notification-message">
+                    <p id="notificationMessage">手机端签字已完成，文档已生成</p>
+                    <p class="notification-filename" id="notificationFilename"></p>
+                </div>
+            </div>
+            <div class="notification-actions">
+                <button class="btn btn-success" onclick="downloadNotificationFile()">Download Now</button>
+                <button class="btn" onclick="closeNotificationModal()">Download Later</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let currentSessionId = null;
+        let currentFileId = null;
+        let currentFileType = null;
+        let currentMode = 'area'; // 'area' 或 'sign'
+        let currentAreaType = 'signature'; // 'signature' 或 'date'
+        let pages = [];
+        let signatureAreas = [];
+        let signedAreas = []; // 新增：跟踪已签名的区域
+        let isDrawing = false;
+        let startX, startY;
+        let currentPageNum = null;
+        let currentAreaId = null;
+        let currentShareUrl = null;
+
+        // 签名画布相关
+        let canvas, ctx;
+        let isSignatureDrawing = false;
+
+        // 轮询相关变量
+        let pollingInterval = null;
+        let lastEventId = null;
+        let isCreatorMode = false; // 是否为创建者模式（电脑端）
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+            setupEventListeners();
+            checkMobileView(); // 检查是否为移动端
+            
+            // 检查是否是分享链接
+            const pathParts = window.location.pathname.split('/');
+            if (pathParts[1] === 'session' && pathParts[2]) {
+                loadSession(pathParts[2]);
+                isCreatorMode = false; // 分享链接访问，非创建者模式
+            } else {
+                isCreatorMode = true; // 直接访问，创建者模式
+            }
+        });
+
+        function initializeApp() {
+            canvas = document.getElementById('signatureCanvas');
+            ctx = canvas.getContext('2d');
+            
+            // 设置画布样式 - 使用蓝黑墨水颜色，增加线条粗细
+            ctx.strokeStyle = '#1e3a8a'; // 蓝黑墨水颜色
+            ctx.lineWidth = 4; // 增加线条粗细，让签名更明显
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+
+        function updateSignatureColor() {
+            const colorSlider = document.getElementById('signatureColor');
+            const colorValue = parseInt(colorSlider.value);
+            
+            // 将0-255的值转换为颜色
+            // 0-85: 黑色到蓝色, 86-170: 蓝色到绿色, 171-255: 绿色到红色
+            let color;
+            if (colorValue <= 85) {
+                // 从黑色到深蓝色
+                const ratio = colorValue / 85;
+                const red = Math.round(30 * ratio);
+                const green = Math.round(58 * ratio);
+                const blue = Math.round(138 * ratio);
+                color = `rgb(${red}, ${green}, ${blue})`;
+            } else if (colorValue <= 170) {
+                // 从深蓝色到深绿色
+                const ratio = (colorValue - 85) / 85;
+                const red = Math.round(30 * (1 - ratio));
+                const green = Math.round(58 + (80 * ratio)); // 58 到 138
+                const blue = Math.round(138 * (1 - ratio));
+                color = `rgb(${red}, ${green}, ${blue})`;
+            } else {
+                // 从深绿色到红色
+                const ratio = (colorValue - 170) / 85;
+                const red = Math.round(200 * ratio); // 0 到 200
+                const green = Math.round(138 * (1 - ratio)); // 138 到 0
+                const blue = 0;
+                color = `rgb(${red}, ${green}, ${blue})`;
+            }
+            
+            // 更新画布绘制颜色
+            ctx.strokeStyle = color;
+            
+            // 更新颜色显示标签
+            const colorPreview = document.querySelector('.color-picker label span');
+            if (colorPreview) {
+                colorPreview.style.color = color;
+            }
+        }
+
+        function setupEventListeners() {
+            // 文件上传
+            const fileInput = document.getElementById('fileInput');
+            const uploadArea = document.getElementById('uploadArea');
+
+            fileInput.addEventListener('change', handleFileSelect);
+
+            // 拖拽上传
+            uploadArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileUpload(files[0]);
+                }
+            });
+
+            // 签名画布事件
+            setupSignatureCanvas();
+        }
+
+        function setupSignatureCanvas() {
+            // 鼠标事件
+            canvas.addEventListener('mousedown', startSignatureDrawing);
+            canvas.addEventListener('mousemove', drawSignature);
+            canvas.addEventListener('mouseup', stopSignatureDrawing);
+            canvas.addEventListener('mouseout', stopSignatureDrawing);
+
+            // 触摸事件
+            canvas.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = canvas.getBoundingClientRect();
+                const x = touch.clientX - rect.left;
+                const y = touch.clientY - rect.top;
+                startSignatureDrawing({offsetX: x, offsetY: y});
+            });
+
+            canvas.addEventListener('touchmove', function(e) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = canvas.getBoundingClientRect();
+                const x = touch.clientX - rect.left;
+                const y = touch.clientY - rect.top;
+                drawSignature({offsetX: x, offsetY: y});
+            });
+
+            canvas.addEventListener('touchend', function(e) {
+                e.preventDefault();
+                stopSignatureDrawing();
+            });
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFileUpload(file);
+            }
+        }
+
+        function handleFileUpload(file) {
+            if (!file) return;
+
+            // Check file type
+            const allowedTypes = ['application/pdf'];
+            if (!allowedTypes.includes(file.type) && !file.name.match(/\.(pdf)$/i)) {
+                showAlert('Unsupported file format, please upload PDF files only', 'error');
+                return;
+            }
+
+            showLoading();
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    currentSessionId = data.session_id;
+                    currentFileId = data.file_id;
+                    currentFileType = data.file_type;
+                    pages = data.pages;
+                    
+                    // 显示会话信息（新的浮动二维码小部件）
+                    showSessionInfo({
+                        session_id: data.session_id,
+                        share_url: data.share_url
+                    });
+                    
+                    // Show document
+                    displayPages();
+                    
+                    // Show mode selector and instructions
+                    document.getElementById('modeSelector').style.display = 'block';
+                    document.getElementById('instructions').style.display = 'block';
+                    
+                    // Hide upload area and session input, compact header
+                    document.getElementById('uploadSection').classList.add('hidden');
+                    document.getElementById('header').classList.add('compact');
+                    
+                    // Check mobile view
+                    checkMobileView();
+                    
+                    showAlert('文件上传成功！', 'success');
+                } else {
+                    showAlert(data.error || 'Upload failed', 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                showAlert('Upload failed: ' + error.message, 'error');
+            });
+        }
+
+        function loadSession(sessionId) {
+            console.log('Loading session:', sessionId);
+            
+            fetch(`/api/session/${sessionId}`)
+            .then(response => {
+                console.log('Session API response status:', response.status);
+                return response.json();
+            })
+            .then(data => {
+                console.log('Session data received:', data);
+                
+                if (data.error) {
+                    showAlert(data.error, 'error');
+                    return;
+                }
+                
+                currentSessionId = data.id;
+                currentFileId = data.unique_filename;
+                currentFileType = data.file_type;
+                pages = data.pages;
+                signatureAreas = data.signature_areas || [];
+                
+                console.log('Pages loaded:', pages.length);
+                console.log('Signature areas loaded:', signatureAreas.length);
+                
+                // 设置分享链接
+                currentShareUrl = data.share_url;
+                
+                // 加载已签名区域，包括日期签名
+                signedAreas = [];
+                if (data.signatures && data.signatures.length > 0) {
+                    data.signatures.forEach(sig => {
+                        signedAreas.push({
+                            area_id: sig.area_id,
+                            page_num: sig.page_num,
+                            type: sig.type,
+                            date_content: sig.date_content,
+                            signature_data: sig.signature_data,
+                            signed_at: sig.signed_at
+                        });
+                    });
+                }
+                
+                console.log('Signed areas loaded:', signedAreas.length);
+                
+                // Show document
+                displayPages();
+                
+                // Set to sign mode
+                setMode('sign');
+                
+                // 显示UI元素
+                try {
+                    const modeSelector = document.getElementById('modeSelector');
+                    if (modeSelector) {
+                        modeSelector.style.display = 'block';
+                    }
+                    
+                    const instructions = document.getElementById('instructions');
+                    if (instructions) {
+                        instructions.style.display = 'block';
+                    }
+                    
+                    // 对于通过分享链接访问的用户（签名者），隐藏分享相关的UI元素
+                    // 隐藏桌面版session info
+                    const sessionInfo = document.getElementById('sessionInfo');
+                    if (sessionInfo) {
+                        sessionInfo.style.display = 'none';
+                    }
+                    
+                    // 隐藏移动端session info
+                    const mobileSessionInfo = document.getElementById('mobileSessionInfo');
+                    if (mobileSessionInfo) {
+                        mobileSessionInfo.classList.add('hidden');
+                    }
+                    
+                    // 不显示浮动二维码小部件，因为签名者不需要再分享
+                    // 注释掉这两行
+                    // showFloatingQrWidget();
+                    // loadQrCodeWidget();
+                    
+                    // Hide upload area, compact header
+                    const uploadSection = document.getElementById('uploadSection');
+                    if (uploadSection) {
+                        uploadSection.classList.add('hidden');
+                    }
+                    
+                    const header = document.getElementById('header');
+                    if (header) {
+                        header.classList.add('compact');
+                    }
+                    
+                    console.log('UI elements updated successfully');
+                } catch (error) {
+                    console.error('Error updating UI elements:', error);
+                }
+                
+                // 显示签名确认清单
+                if (signatureAreas.length > 0) {
+                    displaySignatureConfirmationList();
+                }
+                
+                // Check mobile view
+                checkMobileView();
+                
+                // Show downloads section
+                if (data.downloads && data.downloads.length > 0) {
+                    displayDownloads(data.downloads);
+                }
+                
+                showAlert('Document loaded successfully! Please complete all signature areas', 'info');
+                console.log('Session loaded successfully');
+                
+                // 如果是创建者模式，启动轮询（用于检测手机端签名完成）
+                if (isCreatorMode && currentSessionId) {
+                    startPolling();
+                }
+            })
+            .catch(error => {
+                console.error('Failed to load session:', error);
+                showAlert('Failed to load session: ' + error.message, 'error');
+            });
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            
+            // Update desktop button states
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // Update desktop floating button states
+            document.querySelectorAll('.desktop-floating-mode-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // 区域类型选择器始终隐藏，因为已整合到浮动按钮中
+            const areaTypeSelector = document.getElementById('areaTypeSelector');
+            if (areaTypeSelector) {
+                areaTypeSelector.style.display = 'none';
+            }
+            
+            // Update instructions
+            const instructionTitle = document.getElementById('instructionTitle');
+            const instructionList = document.getElementById('instructionList');
+            const mobileNote = document.querySelector('.mobile-note');
+            
+            const isMobile = window.innerWidth <= 768;
+            
+            if (mode === 'area' && !isMobile) {
+                instructionTitle.textContent = '🎯 Define Area Mode';
+                instructionList.innerHTML = `
+                    <li>Click the floating button to switch between signature and date areas</li>
+                    <li>Hold and drag mouse on document to define areas</li>
+                    <li>You can define multiple areas of different types</li>
+                    <li>Click the ✕ in the top right corner of area to delete it</li>
+                    <li>Switch to sign mode when finished</li>
+                `;
+                if (mobileNote) mobileNote.style.display = 'none';
+            } else {
+                // Mobile or sign mode
+                instructionTitle.textContent = '✍️ Sign Mode';
+                if (isMobile) {
+                    instructionList.innerHTML = `
+                        <li>Click on signature areas to draw your signature</li>
+                        <li>Click on date areas to auto-generate timestamp</li>
+                        <li>Draw your signature with finger on the popup canvas</li>
+                        <li>Signature will automatically resize to fit the area</li>
+                        <li>Download the file after completing all areas</li>
+                    `;
+                    if (mobileNote) mobileNote.style.display = 'block';
+                } else {
+                    instructionList.innerHTML = `
+                        <li>Click on signature areas to draw your signature</li>
+                        <li>Click on date areas to auto-generate timestamp</li>
+                        <li>Draw your signature on the popup canvas</li>
+                        <li>Signature will automatically resize to fit the area</li>
+                        <li>Download the file after completing all areas</li>
+                    `;
+                    if (mobileNote) mobileNote.style.display = 'none';
+                }
+            }
+            
+            // Update page interaction mode
+            updatePageInteraction();
+            
+            // Update mode indicator
+            updateModeIndicator(mode);
+        }
+
+        function setAreaType(type) {
+            currentAreaType = type;
+            
+            // Update button states (保留原有的区域类型按钮更新，虽然现在隐藏了)
+            document.querySelectorAll('.area-type-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.type === type) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Update floating button display
+            const areaFloatingBtn = document.querySelector('.desktop-floating-mode-btn[data-mode="area"]');
+            if (areaFloatingBtn) {
+                const btnIcon = areaFloatingBtn.querySelector('.btn-icon');
+                const btnText = areaFloatingBtn.querySelector('.btn-text');
+                
+                if (type === 'signature') {
+                    btnIcon.textContent = '✍️';
+                    btnText.textContent = 'Signature Area';
+                    areaFloatingBtn.title = 'Click to switch to date area mode';
+                } else {
+                    btnIcon.textContent = '📅';
+                    btnText.textContent = 'Date Area';
+                    areaFloatingBtn.title = 'Click to switch to signature area mode';
+                }
+                
+                areaFloatingBtn.dataset.areaType = type;
+            }
+            
+            // Update description (保留原有逻辑，虽然现在隐藏了)
+            const description = document.getElementById('areaTypeDescription');
+            if (description) {
+                if (type === 'signature') {
+                    description.textContent = 'Create signature areas for handwritten signatures';
+                } else {
+                    description.textContent = 'Create date areas that will auto-generate timestamps when signed';
+                }
+            }
+            
+            // Update mode indicator to show current area type
+            updateModeIndicator(currentMode);
+        }
+
+        function updatePageInteraction() {
+            const pageImages = document.querySelectorAll('.page-image');
+            pageImages.forEach(img => {
+                img.className = 'page-image';
+                if (currentMode === 'area') {
+                    img.classList.add('area-mode');
+                } else {
+                    img.classList.add('sign-mode');
+                }
+            });
+        }
+
+        function displayPages() {
+            const container = document.getElementById('pagesContainer');
+            container.innerHTML = '';
+
+            pages.forEach((page, index) => {
+                const pageDiv = document.createElement('div');
+                pageDiv.className = 'page-container';
+                pageDiv.innerHTML = `
+                    <div class="page-header">
+                        <span>${currentFileType === 'pdf' ? `Page ${page.page_num + 1}` : 'Image Document'}</span>
+                        <span>Size: ${page.width} × ${page.height}</span>
+                    </div>
+                    <div class="page-image-container" data-page="${page.page_num}">
+                        <img src="${page.url}" alt="Page ${page.page_num + 1}" class="page-image" 
+                             data-page="${page.page_num}" data-width="${page.width}" data-height="${page.height}">
+                    </div>
+                `;
+                
+                container.appendChild(pageDiv);
+                
+                // 添加事件监听器
+                const img = pageDiv.querySelector('.page-image');
+                const imageContainer = pageDiv.querySelector('.page-image-container');
+                
+                // 鼠标事件
+                img.addEventListener('mousedown', handleMouseDown);
+                img.addEventListener('mousemove', handleMouseMove);
+                img.addEventListener('mouseup', handleMouseUp);
+                img.addEventListener('click', handleImageClick);
+                
+                // 图片加载完成后显示签名区域
+                img.onload = function() {
+                    // 延迟一小段时间确保图片完全渲染
+                    setTimeout(() => {
+                        displaySignatureAreas(page.page_num, imageContainer);
+                    }, 50);
+                };
+                
+                // 如果图片已经加载完成，立即显示签名区域
+                if (img.complete) {
+                    setTimeout(() => {
+                        displaySignatureAreas(page.page_num, imageContainer);
+                    }, 50);
+                }
+            });
+
+            document.getElementById('pdfViewer').style.display = 'block';
+            updatePageInteraction();
+            
+            // 显示模式提示标签
+            const modeIndicator = document.getElementById('modeIndicator');
+            modeIndicator.classList.add('show');
+            updateModeIndicator(currentMode);
+            
+            // 初始化浮动按钮状态
+            setAreaType(currentAreaType);
+        }
+
+        function displaySignatureAreas(pageNum, container) {
+            // 清除现有的签名区域
+            container.querySelectorAll('.signature-area').forEach(area => area.remove());
+            
+            // 显示该页面的签名区域
+            const pageAreas = signatureAreas.filter(area => area.page_num === pageNum);
+            pageAreas.forEach(area => {
+                createSignatureAreaElement(area, container);
+            });
+        }
+
+        function createSignatureAreaElement(area, container) {
+            const img = container.querySelector('.page-image');
+            
+            // Wait for image to fully load
+            if (!img.complete) {
+                img.onload = () => createSignatureAreaElement(area, container);
+                return;
+            }
+            
+            // Get actual display size and position of image
+            const imgRect = img.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            
+            // Calculate image offset in container (offset when centered)
+            const imgOffsetX = (container.clientWidth - img.clientWidth) / 2;
+            const imgOffsetY = (container.clientHeight - img.clientHeight) / 2;
+            
+            // Calculate scale ratio
+            const scaleX = img.clientWidth / img.naturalWidth;
+            const scaleY = img.clientHeight / img.naturalHeight;
+            
+            // 检查该区域是否已签名
+            const isAreaSigned = signedAreas.some(signed => signed.area_id === area.id);
+            const areaType = area.area_type || 'signature';  // 默认为签名区
+            
+            const areaDiv = document.createElement('div');
+            areaDiv.className = `signature-area ${areaType === 'date' ? 'date-area' : ''} ${isAreaSigned ? 'signed' : ''}`;
+            areaDiv.dataset.areaId = area.id;
+            areaDiv.dataset.areaType = areaType;
+            
+            // Calculate signature area position, add image offset in container
+            areaDiv.style.left = (imgOffsetX + area.x * scaleX) + 'px';
+            areaDiv.style.top = (imgOffsetY + area.y * scaleY) + 'px';
+            areaDiv.style.width = (area.width * scaleX) + 'px';
+            areaDiv.style.height = (area.height * scaleY) + 'px';
+            
+            // 根据区域类型和签名状态设置标签和样式
+            let labelText, labelColor;
+            if (areaType === 'date') {
+                labelText = isAreaSigned ? 'Date Signed' : 'Date Area';
+                labelColor = isAreaSigned ? '#30d158' : '#ff9500';
+            } else {
+                labelText = isAreaSigned ? 'Signed' : 'Signature Area';
+                labelColor = isAreaSigned ? '#30d158' : '#007aff';
+            }
+            
+            let areaContent = `
+                <div class="area-label" style="background: ${labelColor};">${labelText}</div>
+                <div class="area-controls">
+                    <button class="area-control-btn delete" onclick="deleteSignatureArea('${area.id}')" title="Delete area">✕</button>
+                </div>
+            `;
+            
+            // 如果是已签名的日期区域，显示日期内容
+            if (areaType === 'date' && isAreaSigned) {
+                const signedArea = signedAreas.find(signed => signed.area_id === area.id);
+                if (signedArea && signedArea.date_content) {
+                    areaContent += `<div class="date-content">${signedArea.date_content}</div>`;
+                }
+            }
+            
+            areaDiv.innerHTML = areaContent;
+            
+            // Add click event (only in sign mode)
+            areaDiv.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (currentMode === 'sign') {
+                    if (areaType === 'date') {
+                        // 日期区域直接生成时间戳
+                        generateDateSignature(area.page_num, area.id);
+                    } else {
+                        // 签名区域打开签名模态框
+                        openSignatureModal(area.page_num, area.id);
+                    }
+                }
+            });
+
+            // 添加气泡提示功能 - 已禁用
+            /*
+            if (!isAreaSigned && currentMode === 'sign') {
+                // 鼠标悬停显示提示
+                areaDiv.addEventListener('mouseenter', function(e) {
+                    showSignatureTooltip(areaDiv, areaType);
+                });
+                
+                areaDiv.addEventListener('mouseleave', function(e) {
+                    hideSignatureTooltip();
+                });
+                
+                // 移动端触摸提示
+                let touchTimer;
+                areaDiv.addEventListener('touchstart', function(e) {
+                    touchTimer = setTimeout(() => {
+                        showSignatureTooltip(areaDiv, areaType);
+                        setTimeout(hideSignatureTooltip, 2000); // 2秒后自动隐藏
+                    }, 500);
+                });
+                
+                areaDiv.addEventListener('touchend', function(e) {
+                    clearTimeout(touchTimer);
+                });
+            }
+            */
+
+            // Mobile long press delete function
+            let longPressTimer;
+            let isLongPress = false;
+
+            areaDiv.addEventListener('touchstart', function(e) {
+                if (currentMode === 'area') {
+                    isLongPress = false;
+                    longPressTimer = setTimeout(() => {
+                        isLongPress = true;
+                        // Vibration feedback (if supported)
+                        if (navigator.vibrate) {
+                            navigator.vibrate(100);
+                        }
+                        // Show delete confirmation
+                        if (confirm('Are you sure you want to delete this area?')) {
+                            deleteSignatureArea(area.id);
+                        }
+                    }, 800); // Long press 800ms
+                }
+            });
+
+            areaDiv.addEventListener('touchend', function(e) {
+                clearTimeout(longPressTimer);
+                if (isLongPress) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            });
+
+            areaDiv.addEventListener('touchmove', function(e) {
+                clearTimeout(longPressTimer);
+            });
+            
+            container.appendChild(areaDiv);
+        }
+
+        // 鼠标事件处理
+        function handleMouseDown(e) {
+            if (currentMode !== 'area') return;
+            
+            e.preventDefault();
+            isDrawing = true;
+            
+            const img = e.target;
+            const container = img.parentElement;
+            const rect = img.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            
+            // 计算图片在容器中的偏移量
+            const imgOffsetX = (container.clientWidth - img.clientWidth) / 2;
+            const imgOffsetY = (container.clientHeight - img.clientHeight) / 2;
+            
+            // 计算相对于图片的坐标
+            const imgX = e.clientX - rect.left;
+            const imgY = e.clientY - rect.top;
+            
+            // 计算相对于容器的坐标（加上图片偏移量）
+            startX = imgOffsetX + imgX;
+            startY = imgOffsetY + imgY;
+            currentPageNum = parseInt(e.target.dataset.page);
+            
+            // 创建绘制区域
+            const drawingArea = document.createElement('div');
+            drawingArea.className = 'drawing-area';
+            drawingArea.id = 'drawingArea';
+            drawingArea.style.left = startX + 'px';
+            drawingArea.style.top = startY + 'px';
+            drawingArea.style.width = '0px';
+            drawingArea.style.height = '0px';
+            container.appendChild(drawingArea);
+        }
+
+        function handleMouseMove(e) {
+            if (!isDrawing || currentMode !== 'area') return;
+            
+            e.preventDefault();
+            const img = e.target;
+            const container = img.parentElement;
+            const rect = img.getBoundingClientRect();
+            
+            // 计算图片在容器中的偏移量
+            const imgOffsetX = (container.clientWidth - img.clientWidth) / 2;
+            const imgOffsetY = (container.clientHeight - img.clientHeight) / 2;
+            
+            // 计算相对于图片的坐标
+            const imgX = e.clientX - rect.left;
+            const imgY = e.clientY - rect.top;
+            
+            // 计算相对于容器的坐标（加上图片偏移量）
+            const currentX = imgOffsetX + imgX;
+            const currentY = imgOffsetY + imgY;
+            
+            const drawingArea = document.getElementById('drawingArea');
+            if (drawingArea) {
+                const width = Math.abs(currentX - startX);
+                const height = Math.abs(currentY - startY);
+                const left = Math.min(startX, currentX);
+                const top = Math.min(startY, currentY);
+                
+                drawingArea.style.left = left + 'px';
+                drawingArea.style.top = top + 'px';
+                drawingArea.style.width = width + 'px';
+                drawingArea.style.height = height + 'px';
+            }
+        }
+
+        function handleMouseUp(e) {
+            if (!isDrawing || currentMode !== 'area') return;
+            
+            isDrawing = false;
+            const drawingArea = document.getElementById('drawingArea');
+            
+            if (drawingArea) {
+                const width = parseInt(drawingArea.style.width);
+                const height = parseInt(drawingArea.style.height);
+                
+                // 只有当区域足够大时才保存
+                if (width > 20 && height > 20) {
+                    const img = e.target;
+                    const container = img.parentElement;
+                    
+                    // 计算图片在容器中的偏移量
+                    const imgOffsetX = (container.clientWidth - img.clientWidth) / 2;
+                    const imgOffsetY = (container.clientHeight - img.clientHeight) / 2;
+                    
+                    // 计算缩放比例
+                    const scaleX = img.naturalWidth / img.clientWidth;
+                    const scaleY = img.naturalHeight / img.clientHeight;
+                    
+                    // 计算相对于图片的坐标（减去图片偏移量）
+                    const relativeLeft = parseInt(drawingArea.style.left) - imgOffsetX;
+                    const relativeTop = parseInt(drawingArea.style.top) - imgOffsetY;
+                    
+                    const area = {
+                        x: relativeLeft * scaleX,
+                        y: relativeTop * scaleY,
+                        width: width * scaleX,
+                        height: height * scaleY
+                    };
+                    
+                    saveSignatureArea(currentPageNum, area);
+                }
+                
+                drawingArea.remove();
+            }
+        }
+
+        function handleImageClick(e) {
+            if (currentMode === 'sign') {
+                // In sign mode, if not clicking signature area, show hint
+                showAlert('Please click on blue dashed signature areas to sign', 'info');
+            }
+        }
+
+        function saveSignatureArea(pageNum, area) {
+            const data = {
+                session_id: currentSessionId,
+                page_num: pageNum,
+                area: area,
+                area_type: currentAreaType  // 添加区域类型
+            };
+            
+            fetch('/save_signature_area', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Add to local array
+                    const newArea = {
+                        id: data.area_id,
+                        page_num: pageNum,
+                        x: area.x,
+                        y: area.y,
+                        width: area.width,
+                        height: area.height,
+                        area_type: currentAreaType  // 添加区域类型
+                    };
+                    signatureAreas.push(newArea);
+                    
+                    // Re-display signature areas
+                    const container = document.querySelector(`[data-page="${pageNum}"]`);
+                    displaySignatureAreas(pageNum, container);
+                    
+                    // 更新签名确认清单
+                    displaySignatureConfirmationList();
+                    
+                    showAlert('Area added successfully', 'success');
+                } else {
+                    showAlert(data.error || 'Failed to save signature area', 'error');
+                }
+            })
+            .catch(error => {
+                showAlert('Failed to save signature area: ' + error.message, 'error');
+            });
+        }
+
+        function deleteSignatureArea(areaId) {
+            if (!confirm('Are you sure you want to delete this signature area?')) return;
+            
+            const data = {
+                session_id: currentSessionId,
+                area_id: areaId
+            };
+            
+            fetch('/delete_signature_area', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                    // 从本地数组中移除
+                    signatureAreas = signatureAreas.filter(area => area.id !== areaId);
+                    
+                    // 移除DOM元素
+                    const areaElement = document.querySelector(`[data-area-id="${areaId}"]`);
+                    if (areaElement) {
+                        areaElement.remove();
+                    }
+                    
+                    showAlert('Signature area deleted', 'success');
+                    } else {
+                    showAlert(data.error || 'Failed to delete signature area', 'error');
+                    }
+                })
+                .catch(error => {
+                showAlert('Failed to delete signature area: ' + error.message, 'error');
+            });
+        }
+
+        function openSignatureModal(pageNum, areaId) {
+            currentPageNum = pageNum;
+            currentAreaId = areaId;
+            
+            // 设置默认的辅助背景
+            const isMobile = window.innerWidth <= 768;
+            if (isMobile) {
+                // 移动端默认不显示辅助背景
+                document.getElementById('showCanvasBackground').checked = false;
+            } else {
+                // 桌面端默认显示辅助背景
+                document.getElementById('showCanvasBackground').checked = true;
+            }
+            
+            // 移动端画布尺寸调整
+            if (isMobile) {
+                // 计算合适的画布尺寸，使用更合理的长宽比
+                const maxWidth = Math.min(window.innerWidth - 60, 400);
+                const canvasHeight = Math.round(maxWidth * 0.75); // 4:3比例
+                
+                canvas.width = maxWidth;
+                canvas.height = canvasHeight;
+                canvas.style.width = maxWidth + 'px';
+                canvas.style.height = canvasHeight + 'px';
+            } else {
+                // 桌面端使用默认尺寸
+                canvas.width = 500;
+                canvas.height = 300; // 5:3比例，更接近签名的自然比例
+                canvas.style.width = '500px';
+                canvas.style.height = '300px';
+            }
+            
+            // 重新设置画布样式（重要：画布尺寸改变后需要重新设置）
+            ctx.strokeStyle = '#1e3a8a';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            // 初始化颜色滑块并设置颜色
+            const colorSlider = document.getElementById('signatureColor');
+            colorSlider.value = 0; // 重置为默认值（黑色）
+            updateSignatureColor(); // 应用颜色设置
+            
+            // 清除画布并设置背景
+            clearSignature();
+            toggleCanvasBackground();
+            
+            // 显示模态框
+            document.getElementById('signatureModal').style.display = 'flex';
+        }
+
+        function closeSignatureModal() {
+            document.getElementById('signatureModal').style.display = 'none';
+            currentAreaId = null;
+        }
+
+        // 签名画布功能
+        function startSignatureDrawing(e) {
+            isSignatureDrawing = true;
+            ctx.beginPath();
+            ctx.moveTo(e.offsetX, e.offsetY);
+        }
+
+        function drawSignature(e) {
+            if (!isSignatureDrawing) return;
+            
+            ctx.lineTo(e.offsetX, e.offsetY);
+            ctx.stroke();
+        }
+
+        function stopSignatureDrawing() {
+            isSignatureDrawing = false;
+        }
+
+        function clearSignature() {
+            // 清除画布内容
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 重新应用当前的颜色设置
+            updateSignatureColor();
+            
+            // 重新设置背景（如果启用）
+            toggleCanvasBackground();
+        }
+
+        function toggleCanvasBackground() {
+            const checkbox = document.getElementById('showCanvasBackground');
+            const canvas = document.getElementById('signatureCanvas');
+            
+            if (checkbox.checked) {
+                // 显示辅助背景
+                canvas.style.background = `
+                    linear-gradient(45deg, #f0f0f0 25%, transparent 25%), 
+                    linear-gradient(-45deg, #f0f0f0 25%, transparent 25%), 
+                    linear-gradient(45deg, transparent 75%, #f0f0f0 75%), 
+                    linear-gradient(-45deg, transparent 75%, #f0f0f0 75%)
+                `;
+                canvas.style.backgroundSize = '20px 20px';
+                canvas.style.backgroundPosition = '0 0, 0 10px, 10px -10px, -10px 0px';
+            } else {
+                // 完全透明背景
+                canvas.style.background = 'transparent';
+                canvas.style.backgroundSize = '';
+                canvas.style.backgroundPosition = '';
+            }
+        }
+
+        function isCanvasEmpty() {
+            // 创建一个临时画布来检查内容
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            
+            // 绘制当前画布内容到临时画布（不包含CSS背景）
+            tempCtx.drawImage(canvas, 0, 0);
+            
+            // 检查临时画布是否为空
+            const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            return imageData.data.every(pixel => pixel === 0);
+        }
+
+        function saveSignature() {
+            if (isCanvasEmpty()) {
+                showAlert('Please draw your signature first', 'error');
+                return;
+            }
+            
+            if (!currentSessionId || currentPageNum === null || !currentAreaId) {
+                showAlert('Invalid signature parameters, please try again', 'error');
+                return;
+            }
+            
+            showLoading();
+            
+            // 获取签名数据
+            const signatureData = canvas.toDataURL('image/png');
+            
+            // 验证签名数据是否有效
+            if (!signatureData || signatureData.length < 100) {
+                hideLoading();
+                showAlert('Invalid signature data, please redraw', 'error');
+                return;
+            }
+
+            const requestData = {
+                session_id: currentSessionId,
+                page_num: currentPageNum,
+                area_id: currentAreaId,
+                signature: signatureData,
+                type: 'signature_temp' // 临时保存签名，不生成最终文件
+            };
+
+            fetch('/save_signature', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(requestData)
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                
+                if (data.success) {
+                    // 保存当前的area_id，因为closeSignatureModal会将其设为null
+                    const savedAreaId = currentAreaId;
+                    const savedPageNum = currentPageNum;
+                    
+                    // 关闭签名模态框
+                    closeSignatureModal();
+                    
+                    // 添加到已签名区域列表（如果不存在的话）
+                    const existingIndex = signedAreas.findIndex(area => area.area_id === savedAreaId);
+                    
+                    if (existingIndex === -1) {
+                        signedAreas.push({
+                            area_id: savedAreaId,
+                            page_num: savedPageNum,
+                            signature_data: signatureData,
+                            timestamp: new Date().toISOString()
+                        });
+                    } else {
+                        // 更新现有签名
+                        signedAreas[existingIndex].signature_data = signatureData;
+                        signedAreas[existingIndex].timestamp = new Date().toISOString();
+                    }
+                    
+                    // 标记区域为已签名
+                    const areaElement = document.querySelector(`[data-area-id="${savedAreaId}"]`);
+                    
+                    if (areaElement) {
+                        areaElement.classList.add('signed');
+                        const areaLabel = areaElement.querySelector('.area-label');
+                        if (areaLabel) {
+                            areaLabel.textContent = 'Signed';
+                            areaLabel.style.background = '#30d158';
+                        }
+                    }
+                    
+                    // 更新签名确认清单
+                    updateSignatureConfirmationList();
+                    
+                    showAlert('Signature saved! Please complete all areas then confirm to save final document', 'success');
+                } else {
+                    showAlert(data.error || 'Save failed', 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                showAlert('Save failed: ' + error.message, 'error');
+            });
+        }
+
+        function addDownloadItem(filename, downloadUrl, timestamp) {
+            const downloadsSection = document.getElementById('downloadsSection');
+            const downloadsList = document.getElementById('downloadsList');
+            
+            // 正确处理时间戳格式
+            let displayTime;
+            if (timestamp) {
+                // 如果timestamp是ISO格式字符串，直接使用
+                if (typeof timestamp === 'string' && timestamp.includes('T')) {
+                    displayTime = new Date(timestamp).toLocaleString('zh-CN');
+                } else {
+                    // 如果是其他格式，尝试解析
+                    displayTime = new Date().toLocaleString('zh-CN');
+                }
+            } else {
+                displayTime = new Date().toLocaleString('zh-CN');
+            }
+            
+            // 生成短文件名
+            const shortFilename = generateShortFilename(filename);
+            
+            const downloadItem = document.createElement('div');
+            downloadItem.className = 'download-item';
+            downloadItem.innerHTML = `
+                <div class="download-info">
+                    <div class="download-filename">${shortFilename}</div>
+                    <div class="download-time">${displayTime}</div>
+                </div>
+                <a href="${downloadUrl}" class="download-link" download="${filename}">📥 Download</a>
+            `;
+            
+            // 将新项目插入到列表顶部而不是底部
+            if (downloadsList.firstChild) {
+                downloadsList.insertBefore(downloadItem, downloadsList.firstChild);
+            } else {
+                downloadsList.appendChild(downloadItem);
+            }
+            
+            downloadsSection.style.display = 'block';
+        }
+
+        function generateShortFilename(filename) {
+            // 提取文件扩展名
+            const lastDotIndex = filename.lastIndexOf('.');
+            const extension = lastDotIndex !== -1 ? filename.substring(lastDotIndex) : '';
+            const nameWithoutExt = lastDotIndex !== -1 ? filename.substring(0, lastDotIndex) : filename;
+            
+            // 如果文件名包含时间戳，提取有用信息
+            if (nameWithoutExt.includes('_signed_')) {
+                const parts = nameWithoutExt.split('_signed_');
+                const originalName = parts[0];
+                const timestamp = parts[1];
+                
+                // 提取时间信息（假设格式为 YYYYMMDD_HHMMSS）
+                if (timestamp && timestamp.length >= 8) {
+                    const dateStr = timestamp.substring(0, 8);
+                    const timeStr = timestamp.length >= 14 ? timestamp.substring(9, 15) : '';
+                    
+                    // 格式化为可读的时间
+                    const year = dateStr.substring(0, 4);
+                    const month = dateStr.substring(4, 6);
+                    const day = dateStr.substring(6, 8);
+                    
+                    let shortName = `${originalName}_${month}${day}`;
+                    if (timeStr) {
+                        const hour = timeStr.substring(0, 2);
+                        const minute = timeStr.substring(2, 4);
+                        shortName += `_${hour}${minute}`;
+                    }
+                    
+                    return shortName + extension;
+                }
+            }
+            
+            // 如果文件名太长，截取前20个字符
+            if (nameWithoutExt.length > 20) {
+                return nameWithoutExt.substring(0, 20) + '...' + extension;
+            }
+            
+            return filename;
+        }
+
+        function displayDownloads(downloads) {
+            const downloadsSection = document.getElementById('downloadsSection');
+            const downloadsList = document.getElementById('downloadsList');
+            
+            downloadsList.innerHTML = '';
+            
+            downloads.forEach(download => {
+                const downloadUrl = `/download/session/${currentSessionId}/${download.filename}`;
+                addDownloadItem(download.filename, downloadUrl, download.timestamp);
+            });
+            
+            if (downloads.length > 0) {
+                downloadsSection.style.display = 'block';
+            }
+        }
+
+        // 显示会话信息
+        function showSessionInfo(sessionData) {
+            currentSessionId = sessionData.session_id;
+            currentShareUrl = sessionData.share_url;
+            
+            // 显示浮动二维码小部件
+            showFloatingQrWidget();
+            
+            // 加载二维码到小部件
+            loadQrCodeWidget();
+            
+            // 显示模式选择器
+            document.getElementById('modeSelector').style.display = 'block';
+            
+            // 显示PDF查看器
+            document.getElementById('pdfViewer').classList.add('show');
+            
+            // 压缩头部
+            document.getElementById('header').classList.add('compact');
+            
+            // 隐藏上传区域
+            document.getElementById('uploadSection').classList.add('hidden');
+            
+            // 如果是创建者模式，启动轮询
+            if (isCreatorMode && currentSessionId) {
+                startPolling();
+            }
+        }
+
+        // 启动轮询检查签名状态
+        function startPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+            }
+            
+            console.log('Starting signature status polling...');
+            
+            // 立即检查一次
+            checkSignatureStatus();
+            
+            // 每5秒检查一次
+            pollingInterval = setInterval(checkSignatureStatus, 5000);
+            
+            // 页面失焦时暂停轮询，聚焦时恢复
+            document.addEventListener('visibilitychange', function() {
+                if (document.hidden) {
+                    if (pollingInterval) {
+                        clearInterval(pollingInterval);
+                        pollingInterval = null;
+                        console.log('Page lost focus, pausing polling');
+                    }
+                } else {
+                    if (isCreatorMode && currentSessionId && !pollingInterval) {
+                        console.log('Page focused, resuming polling');
+                        pollingInterval = setInterval(checkSignatureStatus, 5000);
+                    }
+                }
+            });
+        }
+
+        // 停止轮询
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+                console.log('Stopping polling');
+            }
+        }
+
+        // 检查签名状态
+        function checkSignatureStatus() {
+            if (!currentSessionId) {
+                return;
+            }
+            
+            fetch(`/api/session/${currentSessionId}/status`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.latest_event) {
+                        const event = data.latest_event;
+                        
+                        // 检查是否是新事件
+                        if (event.event_id !== lastEventId) {
+                            console.log('New signature event detected:', event);
+                            lastEventId = event.event_id;
+                            
+                            // 显示通知
+                            showSignatureNotification(event);
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('Polling check failed:', error);
+                    // 网络错误时不显示错误提示，避免干扰用户
+                });
+        }
+
+        // 显示签名完成通知
+        function showSignatureNotification(event) {
+            const modal = document.getElementById('signatureNotificationModal');
+            const messageElement = document.getElementById('notificationMessage');
+            const filenameElement = document.getElementById('notificationFilename');
+            
+            // 设置通知内容
+            messageElement.textContent = event.message || 'Mobile signature completed, document generated';
+            filenameElement.textContent = event.filename || '';
+            
+            // 保存下载URL到全局变量，供下载按钮使用
+            window.currentNotificationDownloadUrl = event.download_url;
+            
+            // 显示弹窗
+            modal.style.display = 'flex';
+            
+            // 播放通知音效（如果浏览器支持）
+            try {
+                const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmGgU7k9n1unEiBC13yO/eizEIHWq+8+OWT');
+                audio.volume = 0.3;
+                audio.play().catch(() => {
+                    // 忽略音频播放失败
+                });
+            } catch (e) {
+                // 忽略音频相关错误
+            }
+            
+            console.log('Showing signature completion notification:', event);
+        }
+
+        // 智能刷新函数 - 刷新到当前session页面
+        function refreshToCurrentSession() {
+            if (currentSessionId) {
+                // 如果有session ID，刷新到session页面
+                window.location.href = `/session/${currentSessionId}`;
+            } else {
+                // 如果没有session ID，正常刷新
+                window.location.reload();
+            }
+        }
+
+        // 下载通知文件
+        function downloadNotificationFile() {
+            if (window.currentNotificationDownloadUrl) {
+                // 创建隐藏的下载链接
+                const link = document.createElement('a');
+                link.href = window.currentNotificationDownloadUrl;
+                link.download = '';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                // 关闭通知弹窗
+                closeNotificationModal();
+                
+                showAlert('文档下载已开始，页面即将刷新', 'success');
+                
+                // 延迟刷新页面，让用户看到提示信息
+                setTimeout(() => {
+                    refreshToCurrentSession();
+                }, 1500);
+            } else {
+                showAlert('下载链接不可用', 'error');
+            }
+        }
+
+        // 关闭通知弹窗
+        function closeNotificationModal() {
+            document.getElementById('signatureNotificationModal').style.display = 'none';
+            
+            // 延迟刷新页面，让关闭动画完成
+            setTimeout(() => {
+                refreshToCurrentSession();
+            }, 300);
+        }
+
+        function generateInlineQRCode(sessionId) {
+            const qrcodeDisplayInline = document.getElementById('qrcodeDisplayInline');
+            
+            // Use backend API to generate QR code
+            fetch(`/api/qrcode/${sessionId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    // Create image URL
+                    const imageUrl = URL.createObjectURL(blob);
+                    
+                    // Display QR code image
+                    qrcodeDisplayInline.innerHTML = `
+                        <img src="${imageUrl}" alt="QR Code" class="qr-image">
+                    `;
+                    
+                    console.log('Inline QR code generated successfully');
+                })
+                .catch(error => {
+                    console.error('Inline QR code generation failed:', error);
+                    // Show error message when generation fails
+                    qrcodeDisplayInline.innerHTML = `
+                        <div class="qr-error-container">
+                            <div class="qr-error-icon">❌</div>
+                            <p class="qr-error-text">Generation failed</p>
+                        </div>
+                    `;
+                });
+        }
+
+        function reuploadFile() {
+            // Confirm re-upload
+            if (confirm('Are you sure you want to re-upload a file? Current signature areas and signature records will be lost.')) {
+                // Reset all states
+                currentSessionId = null;
+                currentFileId = null;
+                currentFileType = null;
+                pages = [];
+                signatureAreas = [];
+                currentMode = 'area';
+                
+                // Show upload area
+                document.getElementById('uploadSection').classList.remove('hidden');
+                document.getElementById('header').classList.remove('compact');
+                
+                // Hide other areas
+                document.getElementById('modeSelector').style.display = 'none';
+                document.getElementById('instructions').style.display = 'none';
+                document.getElementById('pdfViewer').classList.remove('show');
+                document.getElementById('downloadsSection').style.display = 'none';
+                document.getElementById('mobileBottomPanel').style.display = 'none';
+                document.getElementById('desktopFloatingModeButtons').classList.remove('show');
+                
+                // Clear containers
+                document.getElementById('pagesContainer').innerHTML = '';
+                document.getElementById('downloadsList').innerHTML = '';
+                
+                // Reset file input
+                document.getElementById('fileInput').value = '';
+                
+                showAlert('Reset complete, please re-upload file', 'info');
+            }
+        }
+
+        function selectShareUrl() {
+            const shareUrlElement = document.getElementById('shareUrl');
+            
+            // 选择文本
+            if (window.getSelection && document.createRange) {
+                const selection = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(shareUrlElement);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            } else if (document.selection && document.body.createTextRange) {
+                // IE兼容
+                const range = document.body.createTextRange();
+                range.moveToElementText(shareUrlElement);
+                range.select();
+            }
+        }
+
+        function copyShareUrl() {
+            const shareUrl = document.getElementById('shareUrl').textContent;
+            
+            // Method 1: Try using modern Clipboard API
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(shareUrl).then(() => {
+                    showAlert('Link copied to clipboard', 'success');
+                    showCopySuccessToast(); // 显示浮动提示
+                }).catch(() => {
+                    // If failed, use fallback method
+                    fallbackCopyTextToClipboard(shareUrl);
+                });
+            } else {
+                // Method 2: Use traditional copy method
+                fallbackCopyTextToClipboard(shareUrl);
+            }
+        }
+
+        function fallbackCopyTextToClipboard(text) {
+            // Create temporary text area
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            
+            // Avoid scrolling to bottom
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+            textArea.style.opacity = "0";
+            
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showAlert('Link copied to clipboard', 'success');
+                    showCopySuccessToast(); // 也显示浮动提示
+                } else {
+                    showAlert('Copy failed, please copy link manually', 'error');
+                }
+            } catch (err) {
+                showAlert('Copy failed, please copy link manually', 'error');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+
+            alertContainer.appendChild(alert);
+            
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                alert.remove();
+            }, 3000);
+        }
+
+        function checkMobileView() {
+            const isMobile = window.innerWidth <= 768;
+            if (isMobile) {
+                // Show mobile elements
+                document.getElementById('mobileBottomPanel').style.display = 'block';
+                
+                // Hide desktop elements
+                document.getElementById('desktopFloatingModeButtons').classList.remove('show');
+                
+                // Mobile automatically switches to sign mode
+                setMode('sign');
+            } else {
+                // Hide mobile elements
+                document.getElementById('mobileBottomPanel').style.display = 'none';
+                
+                // Show desktop elements
+                if (currentSessionId) {
+                    document.getElementById('desktopFloatingModeButtons').classList.add('show');
+                }
+            }
+        }
+
+        // Listen for window size changes
+        window.addEventListener('resize', function() {
+            checkMobileView();
+            
+            // 重新计算并更新所有签名区域的位置
+            updateAllSignatureAreas();
+            
+            // 如果签名模态框正在显示，调整画布尺寸
+            const signatureModal = document.getElementById('signatureModal');
+            if (signatureModal && signatureModal.style.display === 'flex') {
+                const isMobile = window.innerWidth <= 768;
+                if (isMobile) {
+                    const maxWidth = Math.min(window.innerWidth - 60, 450);
+                    const canvasHeight = 220;
+                    
+                    // 保存当前画布内容
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    
+                    // 调整画布尺寸
+                    canvas.width = maxWidth;
+                    canvas.height = canvasHeight;
+                    canvas.style.width = maxWidth + 'px';
+                    canvas.style.height = canvasHeight + 'px';
+                    
+                    // 恢复画布样式
+                    ctx.strokeStyle = '#1e3a8a';
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    
+                    // 如果需要，可以尝试恢复画布内容（可选）
+                    // ctx.putImageData(imageData, 0, 0);
+                } else {
+                    canvas.width = 500;
+                    canvas.height = 300; // 5:3比例，更接近签名的自然比例
+                    canvas.style.width = '500px';
+                    canvas.style.height = '300px';
+                    
+                    ctx.strokeStyle = '#1e3a8a';
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                }
+            }
+        });
+
+        // 更新所有签名区域的位置
+        function updateAllSignatureAreas() {
+            const containers = document.querySelectorAll('.page-image-container');
+            containers.forEach(container => {
+                const pageNum = parseInt(container.dataset.page);
+                displaySignatureAreas(pageNum, container);
+            });
+        }
+
+        // 监听页面滚动，优化桌面端浮动按钮显示
+        let scrollTimeout;
+        window.addEventListener('scroll', function() {
+            const desktopButtons = document.getElementById('desktopFloatingModeButtons');
+            if (desktopButtons && desktopButtons.classList.contains('show')) {
+                desktopButtons.classList.add('scrolled');
+                
+                // 清除之前的定时器
+                clearTimeout(scrollTimeout);
+                
+                // 滚动停止后恢复正常状态
+                scrollTimeout = setTimeout(() => {
+                    desktopButtons.classList.remove('scrolled');
+                }, 150);
+            }
+        });
+
+        function selectMobileShareUrl() {
+            const shareUrlElement = document.getElementById('mobileShareUrl');
+            
+            // 选择文本
+            if (window.getSelection && document.createRange) {
+                const selection = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(shareUrlElement);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            } else if (document.selection && document.body.createTextRange) {
+                // IE兼容
+                const range = document.body.createTextRange();
+                range.moveToElementText(shareUrlElement);
+                range.select();
+            }
+        }
+
+        function copyMobileShareUrl() {
+            const shareUrl = document.getElementById('mobileShareUrl').textContent;
+            
+            // Method 1: Try using modern Clipboard API
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(shareUrl).then(() => {
+                    showAlert('Link copied to clipboard', 'success');
+                    showCopySuccessToast(); // 显示浮动提示
+                }).catch(() => {
+                    // If failed, use fallback method
+                    fallbackCopyTextToClipboard(shareUrl);
+                });
+            } else {
+                // Method 2: Use traditional copy method
+                fallbackCopyTextToClipboard(shareUrl);
+            }
+        }
+
+        function updateModeIndicator(mode) {
+            const modeIndicator = document.getElementById('modeIndicator');
+            if (mode === 'area') {
+                modeIndicator.className = 'mode-indicator area-mode';
+                const areaTypeName = currentAreaType === 'signature' ? 'Signature' : 'Date';
+                modeIndicator.textContent = `🎯 Current Mode: Define ${areaTypeName} Area`;
+            } else {
+                modeIndicator.className = 'mode-indicator sign-mode';
+                modeIndicator.textContent = '✍️ Current Mode: Sign Mode';
+            }
+        }
+
+        // 图片预览相关函数
+        let currentPreviewUrl = '';
+        let currentPreviewFilename = '';
+
+        function openImagePreview(imageUrl, filename) {
+            currentPreviewUrl = imageUrl;
+            currentPreviewFilename = filename;
+            
+            const previewImage = document.getElementById('previewImage');
+            const modal = document.getElementById('imagePreviewModal');
+            const container = document.querySelector('.image-preview-container');
+            
+            // 显示加载状态
+            container.innerHTML = `
+                <div class="loading-preview">
+                    <div class="spinner"></div>
+                    <p>Loading image...</p>
+                </div>
+                <img id="previewImage" class="preview-image preview-image-hidden" alt="Signed Document Preview">
+                <div class="image-preview-overlay">
+                    <div class="preview-instructions">
+                        <p>💾 Long press image to save to album</p>
+                        <p>🔍 Click image to zoom</p>
+                    </div>
+                </div>
+            `;
+            
+            const newPreviewImage = document.getElementById('previewImage');
+            
+            // 设置图片加载事件
+            newPreviewImage.onload = function() {
+                // 隐藏加载状态，显示图片
+                const loadingDiv = container.querySelector('.loading-preview');
+                if (loadingDiv) {
+                    loadingDiv.style.display = 'none';
+                }
+                newPreviewImage.style.display = 'block';
+                
+                // 设置长按保存功能
+                setupImageLongPress(newPreviewImage);
+            };
+            
+            newPreviewImage.onerror = function() {
+                // 显示错误状态
+                container.innerHTML = `
+                    <div class="error-preview">
+                        <div class="error-icon-large">❌</div>
+                        <h4 class="error-title">Failed to load image</h4>
+                        <p class="error-text">Failed to load image, please try again later</p>
+                        <button class="btn" onclick="closeImagePreviewModal()">Close</button>
+                    </div>
+                    <div class="image-preview-overlay image-preview-overlay-hidden">
+                        <div class="preview-instructions">
+                            <p>💾 Long press image to save to album</p>
+                            <p>🔍 Click image to zoom in</p>
+                        </div>
+                    </div>
+                `;
+            };
+            
+            // 设置图片源开始加载
+            newPreviewImage.src = imageUrl;
+            
+            // 显示模态框
+            modal.style.display = 'flex';
+        }
+
+        function closeImagePreviewModal() {
+            const modal = document.getElementById('imagePreviewModal');
+            modal.style.display = 'none';
+            currentPreviewUrl = '';
+            currentPreviewFilename = '';
+        }
+
+        function downloadCurrentImage() {
+            const img = document.getElementById('previewImage');
+            if (img.src) {
+                const a = document.createElement('a');
+                a.href = img.src;
+                a.download = 'signed_document.png';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                
+                showAlert('Download started', 'success');
+            }
+        }
+
+        function setupImageLongPress(imageElement) {
+            let longPressTimer;
+            let isLongPress = false;
+            let startTime;
+
+            // 移除之前的事件监听器
+            imageElement.removeEventListener('touchstart', handleImageTouchStart);
+            imageElement.removeEventListener('touchend', handleImageTouchEnd);
+            imageElement.removeEventListener('touchmove', handleImageTouchMove);
+            imageElement.removeEventListener('contextmenu', handleImageContextMenu);
+
+            function handleImageTouchStart(e) {
+                startTime = Date.now();
+                isLongPress = false;
+                
+                longPressTimer = setTimeout(() => {
+                    isLongPress = true;
+                    // 震动反馈（如果支持）
+                    if (navigator.vibrate) {
+                        navigator.vibrate([100, 50, 100]);
+                    }
+                    
+                    // 显示保存提示
+                    showImageSaveOptions();
+                }, 800); // 长按800毫秒
+            }
+
+            function handleImageTouchEnd(e) {
+                clearTimeout(longPressTimer);
+                
+                // 如果是长按，阻止默认行为
+                if (isLongPress) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                } else {
+                    // 短按时放大图片
+                    const duration = Date.now() - startTime;
+                    if (duration < 300) {
+                        toggleImageZoom(imageElement);
+                    }
+                }
+            }
+
+            function handleImageTouchMove(e) {
+                clearTimeout(longPressTimer);
+            }
+
+            function handleImageContextMenu(e) {
+                e.preventDefault();
+                showImageSaveOptions();
+            }
+
+            // 添加事件监听器
+            imageElement.addEventListener('touchstart', handleImageTouchStart, { passive: false });
+            imageElement.addEventListener('touchend', handleImageTouchEnd, { passive: false });
+            imageElement.addEventListener('touchmove', handleImageTouchMove, { passive: false });
+            imageElement.addEventListener('contextmenu', handleImageContextMenu);
+
+            // 桌面端右键菜单
+            imageElement.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                showImageSaveOptions();
+            });
+        }
+
+        function showImageSaveOptions() {
+            const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            
+            if (isMobile) {
+                // 移动端显示保存提示
+                const message = 'Long press image triggered!\n\nOn mobile devices, you can:\n1. Click the "Download Image" button below\n2. Or try long pressing the image to bring up the system menu';
+                
+                if (confirm(message + '\n\nDo you want to download the image now?')) {
+                    downloadCurrentImage();
+                }
+            } else {
+                // 桌面端显示右键菜单提示
+                showAlert('Right-click triggered! You can choose "Save Image As" or click the download button below', 'info');
+            }
+        }
+
+        function toggleImageZoom(imageElement) {
+            const isMobile = window.innerWidth <= 768;
+            
+            if (imageElement.style.transform === 'scale(1.5)' || imageElement.style.transform === 'scale(1.2)') {
+                imageElement.style.transform = 'scale(1)';
+                imageElement.style.cursor = 'pointer';
+                imageElement.style.transition = 'transform 0.3s ease';
+            } else {
+                // 移动端使用较小的缩放比例
+                const scale = isMobile ? '1.2' : '1.5';
+                imageElement.style.transform = `scale(${scale})`;
+                imageElement.style.cursor = 'zoom-out';
+                imageElement.style.transition = 'transform 0.3s ease';
+            }
+        }
+
+        // 点击模态框背景关闭
+        document.addEventListener('click', function(e) {
+            const qrcodeModal = document.getElementById('qrcodeModal');
+            
+            if (e.target === qrcodeModal) {
+                closeQRCodeModal();
+            }
+        });
+
+        // ESC键关闭模态框
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const signatureModal = document.getElementById('signatureModal');
+                const qrcodeModal = document.getElementById('qrcodeModal');
+                
+                if (signatureModal.style.display === 'flex') {
+                    closeSignatureModal();
+                } else if (qrcodeModal.style.display === 'flex') {
+                    closeQRCodeModal();
+                }
+            }
+        });
+
+        // 二维码相关函数
+        function showQRCode() {
+            // 检查是否有当前会话
+            if (!currentSessionId) {
+                showAlert('Please upload a document or load a session first', 'error');
+                return;
+            }
+
+            const modal = document.getElementById('qrcodeModal');
+            const qrcodeDisplay = document.getElementById('qrcodeDisplay');
+
+            // 显示模态框
+            modal.style.display = 'flex';
+
+            // 显示加载状态
+            qrcodeDisplay.innerHTML = `
+                <div class="loading-qr">
+                    <div class="spinner"></div>
+                    <p>Generating QR code...</p>
+                </div>
+            `;
+
+            // 生成二维码
+            generateQRCode();
+        }
+
+        function generateQRCode() {
+            const qrcodeDisplay = document.getElementById('qrcodeDisplay');
+            
+            // Use backend API to generate QR code
+            fetch(`/api/qrcode/${currentSessionId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    // Create image URL
+                    const imageUrl = URL.createObjectURL(blob);
+                    
+                    // Display QR code image
+                    qrcodeDisplay.innerHTML = `
+                        <img src="${imageUrl}" alt="QR Code" class="qr-image-large">
+                    `;
+                    
+                    console.log('QR code generated successfully');
+                })
+                .catch(error => {
+                    console.error('QR code generation failed:', error);
+                    // Show fallback when generation fails
+                    qrcodeDisplay.innerHTML = `
+                        <div class="qr-fallback">
+                            <div class="qr-error-icon-medium">❌</div>
+                            <p class="qr-error-text-red">QR code generation failed</p>
+                            <div class="qr-help-section">
+                                <p class="qr-help-text">
+                                    <strong class="font-normal">Please try again later</strong>
+                                </p>
+                            </div>
+                        </div>
+                    `;
+                });
+        }
+
+        function closeQRCodeModal() {
+            const modal = document.getElementById('qrcodeModal');
+            modal.style.display = 'none';
+        }
+
+        function drawCanvasBackground() {
+            console.log('Drawing canvas background grid');
+            ctx.save();
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            
+            // Draw grid
+            for (let i = 0; i <= canvas.width; i += 20) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, canvas.height);
+                ctx.stroke();
+            }
+            
+            for (let i = 0; i <= canvas.height; i += 20) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(canvas.width, i);
+                ctx.stroke();
+            }
+            
+            ctx.restore();
+            console.log('Background grid drawing completed');
+        }
+
+        // 显示签名确认清单
+        function displaySignatureConfirmationList() {
+            const confirmationSection = document.getElementById('signatureConfirmationSection');
+            const signatureAreasList = document.getElementById('signatureAreasList');
+            
+            if (signatureAreas.length === 0) {
+                confirmationSection.style.display = 'none';
+                return;
+            }
+            
+            signatureAreasList.innerHTML = '';
+            
+            signatureAreas.forEach((area, index) => {
+                const isCompleted = signedAreas.some(signed => signed.area_id === area.id);
+                const areaType = area.area_type || 'signature';
+                const areaName = areaType === 'date' ? 'Date Area' : 'Signature Area';
+                
+                const areaItem = document.createElement('div');
+                areaItem.className = `signature-area-item ${isCompleted ? 'completed' : ''}`;
+                areaItem.innerHTML = `
+                    <div class="signature-area-info">
+                        <div class="signature-area-title">${areaName} ${index + 1}</div>
+                        <div class="signature-area-status">
+                            <span class="status-indicator ${isCompleted ? 'completed' : 'pending'}">
+                                ${isCompleted ? '✅' : '⏳'}
+                            </span>
+                        </div>
+                    </div>
+                `;
+                
+                signatureAreasList.appendChild(areaItem);
+            });
+            
+            confirmationSection.style.display = 'block';
+            updateConfirmationActions();
+        }
+
+        // 更新签名确认清单
+        function updateSignatureConfirmationList() {
+            const confirmationSection = document.getElementById('signatureConfirmationSection');
+            const signatureAreasList = document.getElementById('signatureAreasList');
+            
+            if (signatureAreas.length === 0) {
+                confirmationSection.style.display = 'none';
+                return;
+            }
+            
+            // 清空现有列表
+            signatureAreasList.innerHTML = '';
+            
+            signatureAreas.forEach((area, index) => {
+                const isCompleted = signedAreas.some(signed => signed.area_id === area.id);
+                const areaType = area.area_type || 'signature';
+                const areaName = areaType === 'date' ? 'Date Area' : 'Signature Area';
+                
+                const areaItem = document.createElement('div');
+                areaItem.className = `signature-area-item ${isCompleted ? 'completed' : ''}`;
+                areaItem.innerHTML = `
+                    <div class="signature-area-info">
+                        <div class="signature-area-title">${areaName} ${index + 1}</div>
+                        <div class="signature-area-status">
+                            <span class="status-indicator ${isCompleted ? 'completed' : 'pending'}">
+                                ${isCompleted ? '✅' : '⏳'}
+                            </span>
+                        </div>
+                    </div>
+                `;
+                
+                signatureAreasList.appendChild(areaItem);
+            });
+            
+            // 确保确认清单可见
+            confirmationSection.style.display = 'block';
+            
+            // 更新确认操作按钮
+            updateConfirmationActions();
+        }
+
+        // 更新确认操作按钮 - 改为自动保存功能
+        function updateConfirmationActions() {
+            const allCompleted = signatureAreas.length > 0 && signatureAreas.every(area => 
+                signedAreas.some(signed => signed.area_id === area.id)
+            );
+            
+            if (allCompleted) {
+                // 自动保存最终文档
+                autoSaveAllSignatures();
+            }
+        }
+
+        // 自动保存所有签名
+        function autoSaveAllSignatures() {
+            if (signedAreas.length === 0) {
+                return;
+            }
+            
+            showLoading();
+            showAlert('所有签名已完成，正在自动生成最终文档...', 'info');
+            
+            const requestData = {
+                session_id: currentSessionId,
+                signed_areas: signedAreas,
+                type: 'final_document'
+            };
+
+            fetch('/save_final_document', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(requestData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    // Add to download list
+                    addDownloadItem(data.output_file, data.download_url, data.timestamp);
+                    
+                    // Hide confirmation section
+                    document.getElementById('signatureConfirmationSection').style.display = 'none';
+                    
+                    showAlert('🎉 最终签名文档已自动生成完成！', 'success');
+                } else {
+                    showAlert(data.error || 'Failed to generate final document', 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                showAlert('Failed to generate final document: ' + error.message, 'error');
+            });
+        }
+
+        // 从清单中打开签名模态框
+        function openSignatureModalFromList(pageNum, areaId) {
+            // 滚动到对应页面
+            const pageContainer = document.querySelector(`[data-page="${pageNum}"]`);
+            if (pageContainer) {
+                pageContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                
+                // 高亮对应的签名区域
+                const areaElement = document.querySelector(`[data-area-id="${areaId}"]`);
+                if (areaElement) {
+                    areaElement.style.animation = 'pulse 1s ease-in-out 3';
+                    setTimeout(() => {
+                        areaElement.style.animation = '';
+                    }, 3000);
+                }
+                
+                // 延迟打开签名模态框
+                setTimeout(() => {
+                    openSignatureModal(pageNum, areaId);
+                }, 500);
+            }
+        }
+
+        function generateDateSignature(pageNum, areaId) {
+            // 生成当前时间戳
+            const now = new Date();
+            const dateString = now.toLocaleDateString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            });
+            const timeString = now.toLocaleTimeString('zh-CN', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            const dateContent = `${dateString} ${timeString}`;
+            
+            // 发送到后端保存
+            const data = {
+                session_id: currentSessionId,
+                page_num: pageNum,
+                area_id: areaId,
+                type: 'date',
+                date_content: dateContent
+            };
+            
+            fetch('/save_date_signature', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 添加到已签名区域列表
+                    const signedArea = {
+                        area_id: areaId,
+                        page_num: pageNum,
+                        type: 'date',
+                        date_content: dateContent,
+                        signed_at: new Date().toISOString()
+                    };
+                    
+                    // 移除可能存在的旧记录
+                    signedAreas = signedAreas.filter(area => area.area_id !== areaId);
+                    signedAreas.push(signedArea);
+                    
+                    // 重新显示签名区域
+                    const container = document.querySelector(`[data-page="${pageNum}"]`);
+                    displaySignatureAreas(pageNum, container);
+                    
+                    // 更新签名确认清单
+                    displaySignatureConfirmationList();
+                    
+                    showAlert('Date signature generated successfully', 'success');
+                } else {
+                    showAlert(data.error || 'Failed to generate date signature', 'error');
+                }
+            })
+            .catch(error => {
+                showAlert('Failed to generate date signature: ' + error.message, 'error');
+            });
+        }
+
+        function toggleAreaType() {
+            // 只有在区域模式下才允许切换
+            if (currentMode !== 'area') {
+                setMode('area');
+                return;
+            }
+            
+            // 切换区域类型
+            const newAreaType = currentAreaType === 'signature' ? 'date' : 'signature';
+            setAreaType(newAreaType);
+        }
+
+        // 气泡提示功能 - 已禁用
+        /*
+        let currentTooltip = null;
+
+        function showSignatureTooltip(areaElement, areaType) {
+            // 移除现有提示
+            hideSignatureTooltip();
+            
+            const tooltip = document.createElement('div');
+            tooltip.className = `signature-tooltip ${areaType === 'date' ? 'date-tip' : 'signature-tip'}`;
+            
+            if (areaType === 'date') {
+                tooltip.textContent = 'Click to auto-generate date and time';
+            } else {
+                tooltip.textContent = 'Click for handwritten signature';
+            }
+            
+            // 计算位置
+            const rect = areaElement.getBoundingClientRect();
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+            
+            tooltip.style.left = (rect.left + scrollLeft + rect.width / 2) + 'px';
+            tooltip.style.top = (rect.top + scrollTop - 40) + 'px';
+            tooltip.style.transform = 'translateX(-50%)';
+            
+            document.body.appendChild(tooltip);
+            currentTooltip = tooltip;
+            
+            // 延迟显示动画
+            setTimeout(() => {
+                tooltip.classList.add('show');
+            }, 10);
+        }
+
+        function hideSignatureTooltip() {
+            if (currentTooltip) {
+                currentTooltip.classList.remove('show');
+                setTimeout(() => {
+                    if (currentTooltip && currentTooltip.parentNode) {
+                        currentTooltip.parentNode.removeChild(currentTooltip);
+                    }
+                    currentTooltip = null;
+                }, 300);
+            }
+        }
+        */
+
+        // 显示会话信息
+        function showSessionInfo(sessionData) {
+            currentSessionId = sessionData.session_id;
+            currentShareUrl = sessionData.share_url;
+            
+            // 显示浮动二维码小部件
+            showFloatingQrWidget();
+            
+            // 加载二维码到小部件
+            loadQrCodeWidget();
+            
+            // 显示模式选择器
+            document.getElementById('modeSelector').style.display = 'block';
+            
+            // 显示PDF查看器
+            document.getElementById('pdfViewer').classList.add('show');
+            
+            // 压缩头部
+            document.getElementById('header').classList.add('compact');
+            
+            // 隐藏上传区域
+            document.getElementById('uploadSection').classList.add('hidden');
+            
+            // 如果是创建者模式，启动轮询
+            if (isCreatorMode && currentSessionId) {
+                startPolling();
+            }
+        }
+
+        // 显示浮动二维码小部件
+        function showFloatingQrWidget() {
+            const widget = document.getElementById('floatingQrWidget');
+            if (widget) {
+                widget.style.display = 'block';
+                // 添加淡入动画
+                setTimeout(() => {
+                    widget.style.opacity = '1';
+                }, 100);
+            }
+        }
+
+        // 隐藏浮动二维码小部件
+        function hideFloatingQrWidget() {
+            const widget = document.getElementById('floatingQrWidget');
+            if (widget) {
+                widget.style.display = 'none';
+            }
+        }
+
+        // 加载二维码到小部件
+        function loadQrCodeWidget() {
+            if (!currentSessionId) return;
+            
+            const qrContainer = document.getElementById('qrWidgetCode');
+            const linkElement = document.getElementById('qrWidgetLink');
+            
+            // 显示加载状态
+            qrContainer.innerHTML = `
+                <div class="loading-qr">
+                    <div class="spinner"></div>
+                </div>
+            `;
+            
+            // 确保分享链接正确设置
+            if (currentShareUrl) {
+                linkElement.textContent = 'Share Link';
+                linkElement.title = currentShareUrl; // 将完整URL放在title中，悬停时显示
+            } else {
+                // 如果currentShareUrl为空，生成默认的分享链接
+                const defaultShareUrl = `${window.location.origin}/session/${currentSessionId}`;
+                linkElement.textContent = 'Share Link';
+                linkElement.title = defaultShareUrl;
+                currentShareUrl = defaultShareUrl; // 更新全局变量
+            }
+            
+            // 加载二维码图片
+            const qrImg = new Image();
+            qrImg.onload = function() {
+                qrContainer.innerHTML = '';
+                qrContainer.appendChild(qrImg);
+            };
+            qrImg.onerror = function() {
+                qrContainer.innerHTML = `
+                    <div style="color: #ff3b30; font-size: 10px; text-align: center;">
+                        二维码<br>加载失败
+                    </div>
+                `;
+            };
+            qrImg.src = `/api/qrcode/${currentSessionId}`;
+            qrImg.style.maxWidth = '100%';
+            qrImg.style.height = 'auto';
+            qrImg.style.borderRadius = '4px';
+        }
+
+        // 复制分享链接（用于浮动小部件）
+        function copyShareLink() {
+            let shareUrl = currentShareUrl;
+            
+            // 如果currentShareUrl为空，生成默认的分享链接
+            if (!shareUrl && currentSessionId) {
+                shareUrl = `${window.location.origin}/session/${currentSessionId}`;
+                currentShareUrl = shareUrl; // 更新全局变量
+            }
+            
+            if (!shareUrl) {
+                showAlert('No share link available', 'error');
+                return;
+            }
+            
+            // Method 1: Try using modern Clipboard API
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(shareUrl).then(() => {
+                    showCopySuccessToast();
+                    showAlert('Link copied to clipboard', 'success');
+                }).catch(() => {
+                    // If failed, use fallback method
+                    fallbackCopyTextToClipboard(shareUrl);
+                });
+            } else {
+                // Method 2: Use traditional copy method
+                fallbackCopyTextToClipboard(shareUrl);
+            }
+        }
+
+        // 显示复制成功提示
+        function showCopySuccessToast() {
+            const toast = document.getElementById('copySuccessToast');
+            if (toast) {
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 2000);
+            }
+        }
+    </script>
+</body>
+</html>

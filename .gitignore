@@ -1,0 +1,50 @@
+# ==================== 敏感信息 / 隐私 ====================
+# 环境变量（含 SECRET_KEY）
+.env
+.env.*
+!.env.example
+# 密码服务：密码与访问日志
+authservice/data/
+
+# ==================== 数据库 ====================
+instance/
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# ==================== 用户文档 / 生成文件 ====================
+# 上传的原始 PDF
+uploads/
+# 合并/签署后的成品 PDF
+output/
+# 会话临时文件
+sessions/
+# 站点静态资源中的用户文件与历史素材
+static/file/
+# 文档页面预览图（*.png）与二维码（qr_*.png）
+static/*.png
+
+# ==================== 内部运维文档 ====================
+# 含内网 IP / 拓扑信息，不随代码发布
+DEPLOY_NOTES.md
+
+# ==================== Python ====================
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+
+# ==================== 编辑器 / 操作系统 ====================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log

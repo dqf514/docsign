@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('select_signature_type') }} - {{ session.session_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-list-check me-2"></i>{{ _('select_signature_type') }}
+                </h5>
+                <small class="text-muted">{{ _('document') }}：{{ get_filename_without_ext(session.filename) }}</small>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>{{ _('info') }}：</strong>{{ _('signature_type_selection_desc') }}
+                </div>
+                
+                <div class="row">
+                    <!-- 单人签名 -->
+                    <div class="col-md-3 mb-3">
+                        <div class="card h-100 signature-type-card" onclick="selectType('single')">
+                            <div class="card-body text-center">
+                                <i class="bi bi-person-circle text-primary" style="font-size: 3rem;"></i>
+                                <h5 class="card-title mt-3">{{ _('single_signature') }}</h5>
+                                <p class="card-text text-muted">{{ _('single_signature_desc') }}</p>
+                                <ul class="list-unstyled small text-start">
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('single_signature_feature_1') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('single_signature_feature_2') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('single_signature_feature_3') }}</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 分发签名 -->
+                    <div class="col-md-3 mb-3">
+                        <div class="card h-100 signature-type-card" onclick="selectType('distribute')">
+                            <div class="card-body text-center">
+                                <i class="bi bi-people text-warning" style="font-size: 3rem;"></i>
+                                <h5 class="card-title mt-3">{{ _('distribute_signature') }}</h5>
+                                <p class="card-text text-muted">{{ _('distribute_signature_desc') }}</p>
+                                <ul class="list-unstyled small text-start">
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('distribute_signature_feature_1') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('distribute_signature_feature_2') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('distribute_signature_feature_3') }}</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 协作签名 -->
+                    <div class="col-md-3 mb-3">
+                        <div class="card h-100 signature-type-card" onclick="selectType('collaborative')">
+                            <div class="card-body text-center">
+                                <i class="bi bi-people-fill text-success" style="font-size: 3rem;"></i>
+                                <h5 class="card-title mt-3">{{ _('collaborative_signature') }}</h5>
+                                <p class="card-text text-muted">{{ _('collaborative_signature_desc') }}</p>
+                                <ul class="list-unstyled small text-start">
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('collaborative_signature_feature_1') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('collaborative_signature_feature_2') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('collaborative_signature_feature_3') }}</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 顺序签名 -->
+                    <div class="col-md-3 mb-3">
+                        <div class="card h-100 signature-type-card" onclick="selectType('sequential')">
+                            <div class="card-body text-center">
+                                <i class="bi bi-arrow-right-circle text-info" style="font-size: 3rem;"></i>
+                                <h5 class="card-title mt-3">{{ _('sequential_signature') }}</h5>
+                                <p class="card-text text-muted">{{ _('sequential_signature_desc') }}</p>
+                                <ul class="list-unstyled small text-start">
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('sequential_signature_feature_1') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('sequential_signature_feature_2') }}</li>
+                                    <li><i class="bi bi-check text-success me-1"></i>{{ _('sequential_signature_feature_3') }}</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="{{ url_for('define_areas', session_id=session.id) }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-2"></i>{{ _('return_to_define_areas') }}
+                    </a>
+                    <div>
+                        <span class="text-muted me-3">{{ _('selected_type') }}：<span id="selected-type-text">{{ _('please_select') }}</span></span>
+                        <button type="button" class="btn btn-primary" id="confirm-btn" disabled onclick="confirmSelection()">
+                            <i class="bi bi-arrow-right me-2"></i>{{ _('next_step') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.signature-type-card {
+    transition: all 0.3s ease;
+    cursor: pointer;
+    border: 2px solid transparent;
+}
+
+.signature-type-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.signature-type-card.selected {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25);
+}
+
+.card-sm .card-body {
+    padding: 0.5rem;
+}
+
+.select-type-btn {
+    transition: all 0.3s ease;
+}
+
+.select-type-btn:hover {
+    transform: translateY(-2px);
+}
+
+/* Bootstrap Icons 旋转动画 */
+.bi-arrow-clockwise.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+</style>
+
+<script>
+let selectedType = null;
+
+function selectType(type) {
+    selectedType = type;
+    
+    // 移除所有卡片的选中状态
+    document.querySelectorAll('.signature-type-card').forEach(card => {
+        card.classList.remove('selected');
+    });
+    
+    // 添加当前卡片的选中状态
+    event.target.closest('.signature-type-card').classList.add('selected');
+    
+    // 更新选择显示
+    const typeNames = {
+        'single': '{{ _("single_signature") }}',
+        'distribute': '{{ _("distribute_signature") }}', 
+        'collaborative': '{{ _("collaborative_signature") }}',
+        'sequential': '{{ _("sequential_signature") }}'
+    };
+    
+    document.getElementById('selected-type-text').textContent = typeNames[type];
+    document.getElementById('confirm-btn').disabled = false;
+}
+
+function confirmSelection() {
+    if (!selectedType) {
+        alert('{{ _("please_select_signature_type") }}');
+        return;
+    }
+    
+    // 禁用按钮并显示加载状态
+    const confirmBtn = document.getElementById('confirm-btn');
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-2"></i>{{ _("setting_up") }}';
+    
+    // 发送请求设置签名类型
+    fetch(`/set_signature_type/{{ session.id }}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({
+            signature_type: selectedType
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // 根据选择的类型跳转到相应页面
+            if (selectedType === 'single') {
+                window.location.href = `/single_signature/{{ session.id }}`;
+            } else if (selectedType === 'distribute') {
+                window.location.href = `/distribute_signature/{{ session.id }}`;
+            } else if (selectedType === 'collaborative') {
+                window.location.href = `/collaborative_signature/{{ session.id }}`;
+            } else if (selectedType === 'sequential') {
+                window.location.href = `/sequential_signature/{{ session.id }}`;
+            }
+        } else {
+            alert('{{ _("error") }}: ' + data.message);
+            // 恢复按钮状态
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = '<i class="bi bi-arrow-right me-2"></i>{{ _("next_step") }}';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ _("error") }}: ' + error.message);
+        // 恢复按钮状态
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = '<i class="bi bi-arrow-right me-2"></i>{{ _("next_step") }}';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // 卡片点击选择（作为备用方案）
+    const typeCards = document.querySelectorAll('.signature-type-card');
+    typeCards.forEach(card => {
+        card.addEventListener('click', function() {
+            // 如果onclick没有触发selectType，这里作为备用
+            if (!selectedType) {
+                const cardContent = this.innerHTML;
+                if (cardContent.includes('single')) {
+                    selectType('single');
+                } else if (cardContent.includes('distribute')) {
+                    selectType('distribute');
+                } else if (cardContent.includes('collaborative')) {
+                    selectType('collaborative');
+                } else if (cardContent.includes('顺序签名')) {
+                    selectType('sequential');
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %} 
