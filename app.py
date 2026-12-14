@@ -42,7 +42,16 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 # Configuration
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'your-secret-key-change-this')
+# 安全：SECRET_KEY 必须通过 .env 或环境变量显式设置，否则拒绝启动。
+# 使用公开已知的默认值时，任何人可伪造 session cookie 冒充任意用户（含管理员）。
+# 生成方式：python -c "import secrets; print(secrets.token_hex(32))"
+_secret_key = os.environ.get('SECRET_KEY', '')
+if not _secret_key or _secret_key == 'your-secret-key-change-this':
+    raise RuntimeError(
+        'SECRET_KEY 未设置：请在 .env 或运行环境中配置 SECRET_KEY 环境变量'
+        '（生成方式：python -c "import secrets; print(secrets.token_hex(32))"，可参考 .env.example）'
+    )
+app.config['SECRET_KEY'] = _secret_key
 app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///docsign.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = 'uploads'
@@ -2064,6 +2073,10 @@ def submit_signature(session_id):
     if getattr(signature_session, 'is_expired', lambda: False)():
         return jsonify({'success': False, 'message': '此签名链接已过期'})
 
+    # 安全：已取消/已完成的会话拒绝提交（与访客签名路径的行为保持一致）
+    if signature_session.status in ('cancelled', 'completed'):
+        return jsonify({'success': False, 'message': '此会话已取消或已完成，无法提交签名'})
+
     # 访客以外的完整多人签逻辑保留下方原实现
     try:
         data = request.json
@@ -2073,6 +2086,25 @@ def submit_signature(session_id):
 
         if signature_session.is_free_sign and not signatures_data:
             return jsonify({'success': False, 'message': '请先在文档上书写内容后再提交'})
+
+        # 安全：校验分发记录——必须属于本会话且尚未签署；
+        # 签名人姓名以分发记录为准，不信任客户端提交（防冒充与跨会话篡改）
+        distribution = None
+        if distribution_id:
+            distribution = DistributionRecord.query.filter_by(
+                id=distribution_id, session_id=session_id
+            ).first()
+            if not distribution:
+                return jsonify({'success': False, 'message': '签名链接无效或已失效'})
+            if distribution.status == 'signed':
+                return jsonify({'success': False, 'message': '该分发记录已完成签名，请勿重复提交'})
+            signer_name = distribution.signer_name
+
+        # 安全：提交的 area_id 必须全部属于本会话
+        for sig_data in signatures_data:
+            area_id = sig_data.get('area_id')
+            if not SignatureArea.query.filter_by(id=area_id, session_id=session_id).first():
+                return jsonify({'success': False, 'message': '签名区域无效'})
         
         # 处理多个签名
         for sig_data in signatures_data:
@@ -2102,36 +2134,35 @@ def submit_signature(session_id):
                 db.session.add(signature)
         
         # 更新分发记录状态
-        if distribution_id:
-            distribution = DistributionRecord.query.filter_by(id=distribution_id).first()
-            if distribution:
-                # 检查该签名人的所有区域是否都已签名
-                if distribution.extra_data:
-                    extra_data = json.loads(distribution.extra_data)
-                    assigned_areas = extra_data.get('assigned_areas', [])
-                else:
-                    # 如果没有extra_data，说明是简单的分发签名，所有区域都需要签名
-                    assigned_areas = []
-                
-                # 检查所有分配的区域是否都已签名
-                all_signed = True
-                for area_id in assigned_areas:
-                    area_signature = Signature.query.filter_by(
-                        session_id=session_id,
-                        area_id=area_id,
-                        signer_name=distribution.signer_name
-                    ).first()
-                    if not area_signature:
-                        all_signed = False
-                        break
-                
-                # 只有当该签名人的所有区域都签名完成后，才标记分发记录为已签名
-                if all_signed:
-                    distribution.status = 'signed'
-                    distribution.signed_at = get_beijing_time_naive()
-                    print(f"签名人 {distribution.signer_name} 的所有区域已完成签名")
-                else:
-                    print(f"签名人 {distribution.signer_name} 还有区域未完成签名")
+        if distribution:
+            # 检查该签名人的所有区域是否都已签名
+            if distribution.extra_data:
+                extra_data = json.loads(distribution.extra_data)
+                assigned_areas = extra_data.get('assigned_areas', [])
+            else:
+                # 简单分发签名：会话的所有区域都需要签名
+                # （修复：原先这里是空列表，导致下方检查恒通过、零签名也被标记为已签）
+                assigned_areas = [a.id for a in SignatureArea.query.filter_by(session_id=session_id).all()]
+
+            # 检查所有分配的区域是否都已签名
+            all_signed = bool(assigned_areas)
+            for area_id in assigned_areas:
+                area_signature = Signature.query.filter_by(
+                    session_id=session_id,
+                    area_id=area_id,
+                    signer_name=distribution.signer_name
+                ).first()
+                if not area_signature:
+                    all_signed = False
+                    break
+
+            # 只有当该签名人的所有区域都签名完成后，才标记分发记录为已签名
+            if all_signed:
+                distribution.status = 'signed'
+                distribution.signed_at = get_beijing_time_naive()
+                print(f"签名人 {distribution.signer_name} 的所有区域已完成签名")
+            else:
+                print(f"签名人 {distribution.signer_name} 还有区域未完成签名")
         
         # 检查会话是否完成的逻辑
         session_completed = False
@@ -2163,9 +2194,9 @@ def submit_signature(session_id):
             session_completed = signed_distributions >= total_distributions
             
             # 如果当前签名人完成签名，激活下一个签名人
-            if distribution_id and not session_completed:
+            if distribution and not session_completed:
                 try:
-                    current_distribution = DistributionRecord.query.filter_by(id=distribution_id).first()
+                    current_distribution = distribution  # 上方已校验其属于本会话
                     if current_distribution and current_distribution.status == 'signed':
                         # 查找下一个等待中的签名人（按顺序排序）
                         waiting_distributions = DistributionRecord.query.filter_by(
@@ -2261,8 +2292,9 @@ def submit_signature(session_id):
                 except Exception as e:
                     print(f"激活下一个签名人失败: {e}")
         
-        # 获取签字人姓名用于重定向
-        signer_name = data.get('signer_name', 'Signer')
+        # 获取签字人姓名用于重定向（分发签名已在上方取自分发记录，不信任客户端值）
+        if not signer_name:
+            signer_name = data.get('signer_name', 'Signer')
         
         # 判断是否应该发送邮件通知
         should_send_email = False
@@ -3419,6 +3451,21 @@ def download_signed_document(session_id):
         import base64
         import json
         
+        # 未指定签名人时：复用统一合并逻辑——正确处理同一区域多人的多个签名。
+        # （下方自定义渲染路径按 area_id 字典折叠，distribute 模式会静默丢失其他签名人的签名）
+        if not signer_filter:
+            output_path = merge_partial_signatures(signature_session.id)
+            if not output_path or not os.path.exists(output_path):
+                flash('生成签名文档失败', 'error')
+                return redirect(url_for('signature_status', session_id=session_id))
+            download_name = f"{get_document_display_name(signature_session)}_signed.pdf"
+            return send_file(
+                output_path,
+                as_attachment=True,
+                download_name=download_name,
+                mimetype='application/pdf'
+            )
+
         # 修复：正确查找原始PDF文件路径
         # 首先尝试使用unique_filename（这是正确的存储方式）
         original_pdf_path = os.path.join(app.config['UPLOAD_FOLDER'], signature_session.unique_filename)
@@ -3447,68 +3494,73 @@ def download_signed_document(session_id):
             
         signature_areas = SignatureArea.query.filter_by(session_id=signature_session.id).all()
         
-        # 创建区域ID到签名的映射
-        area_signatures = {sig.area_id: sig for sig in signatures}
-        
+        # 创建区域ID到签名列表的映射（不折叠：一个区域可能有多条签名记录）
+        area_signatures = {}
+        for sig in signatures:
+            area_signatures.setdefault(sig.area_id, []).append(sig)
+
         # 收集所有签名人邮箱用于文件命名
         signer_emails = set()
-        
+
         # 处理每个签名区域
         for area in signature_areas:
             if area.id not in area_signatures:
                 continue
-            
-            signature = area_signatures[area.id]
-            signature_data = json.loads(signature.signature_data)
-            
-            # 收集签名人邮箱
-            if signature.distribution_id:
-                distribution = DistributionRecord.query.filter_by(id=signature.distribution_id).first()
-                if distribution and distribution.signer_email:
-                    signer_emails.add(distribution.signer_email)
-            elif signature_session.signer_email:
-                signer_emails.add(signature_session.signer_email)
-            
+            if area.page_num >= len(doc):
+                continue
+
             # 获取对应页面
             page = doc[area.page_num]
-            
+
             print(f"PDF页面 {area.page_num} 尺寸: {page.rect.width} x {page.rect.height}")
-            
+
             pdf_x, pdf_y, pdf_width, pdf_height = convert_area_percent_to_pdf_rect(
                 page, area.x, area.y, area.width, area.height
             )
-            
+
             print(f"转换后PDF坐标: ({pdf_x:.1f}, {pdf_y:.1f}, {pdf_width:.1f}x{pdf_height:.1f})")
-            
-            if signature_data['type'] in ('draw', 'free_page'):
-                if insert_image_signature_on_pdf_page(
-                    page, signature_data, pdf_x, pdf_y, pdf_width, pdf_height
-                ):
-                    print(f"已插入签名: page {area.page_num}, type={signature_data['type']}")
-                
-            elif signature_data['type'] == 'date':
-                # 处理日期签名
-                date_text = signature_data['display']
-                
-                # 固定字体大小为10号
-                font_size = 10
-                
-                # 计算文本的精确居中位置
-                text_width = len(date_text) * font_size * 0.6
-                text_x = pdf_x + (pdf_width - text_width) / 2
-                text_height = font_size * 1.2
-                text_y = pdf_y + (pdf_height - text_height) / 2 + text_height * 0.8
-                
-                page.insert_text(
-                    (text_x, text_y),
-                    date_text,
-                    fontsize=font_size,
-                    color=(0.4, 0.4, 0.4),
-                    fontname="Times-Italic"
-                )
+
+            # 逐条渲染该区域的所有签名
+            for signature in area_signatures[area.id]:
+                signature_data = json.loads(signature.signature_data)
+
+                # 收集签名人邮箱
+                if signature.distribution_id:
+                    sig_distribution = DistributionRecord.query.filter_by(id=signature.distribution_id).first()
+                    if sig_distribution and sig_distribution.signer_email:
+                        signer_emails.add(sig_distribution.signer_email)
+                elif signature_session.signer_email:
+                    signer_emails.add(signature_session.signer_email)
+
+                if signature_data['type'] in ('draw', 'free_page'):
+                    if insert_image_signature_on_pdf_page(
+                        page, signature_data, pdf_x, pdf_y, pdf_width, pdf_height
+                    ):
+                        print(f"已插入签名: page {area.page_num}, type={signature_data['type']}")
+
+                elif signature_data['type'] == 'date':
+                    # 处理日期签名
+                    date_text = signature_data['display']
+
+                    # 固定字体大小为10号
+                    font_size = 10
+
+                    # 计算文本的精确居中位置
+                    text_width = len(date_text) * font_size * 0.6
+                    text_x = pdf_x + (pdf_width - text_width) / 2
+                    text_height = font_size * 1.2
+                    text_y = pdf_y + (pdf_height - text_height) / 2 + text_height * 0.8
+
+                    page.insert_text(
+                        (text_x, text_y),
+                        date_text,
+                        fontsize=font_size,
+                        color=(0.4, 0.4, 0.4),
+                        fontname="Times-Italic"
+                    )
         
-        # 生成随机文件名保存已签名PDF
-        timestamp = int(time.time())
+        # 生成随机文件名保存已签名PDF（加随机后缀，避免同一秒内并发生成时互相覆盖）
+        timestamp = f"{int(time.time())}_{uuid.uuid4().hex[:8]}"
         if signer_filter:
             signed_filename = f"{signature_session.id}_signed_{signer_filter}_{timestamp}.pdf"
         else:
