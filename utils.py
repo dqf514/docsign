@@ -26,8 +26,9 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from timezone_utils import get_beijing_time_display, get_beijing_time_display_en, get_beijing_timestamp
 
 def generate_captcha():
-    """Generate 4-digit verification code"""
-    return ''.join(random.choices(string.digits, k=4))
+    """Generate 4-digit verification code（使用密码学安全随机源，替代可预测的 random 模块）"""
+    import secrets
+    return ''.join(secrets.choice(string.digits) for _ in range(4))
 
 def create_captcha_image(captcha_text, width=120, height=40):
     """Create captcha image"""
@@ -970,8 +971,13 @@ def create_signature_email_template(signer_name, document_name, signature_url, s
     return template
 
 def validate_captcha(user_captcha):
-    """Validate captcha"""
-    stored_captcha = session.get('captcha')
+    """Validate captcha（一次性消费：无论成败，验证码立即失效，必须刷新）
+
+    修复：原实现失败时不失效，配合无速率限制可重放同一验证码无限次
+    猜测密码 → 暴力破解。所有失败分支都会重新渲染页面并重新生成验证码，
+    不影响正常流程。
+    """
+    stored_captcha = session.pop('captcha', None)
     if not stored_captcha:
         return False
     
@@ -1306,7 +1312,7 @@ def merge_partial_signatures(session_id, output_path=None):
         print(f"Failed to merge partially signed documents: {e}")
         raise e
 
-def create_signature_completion_email_template(initiator_name, document_name, signer_name, completion_time, signature_type, total_signers=None, completed_signers=None):
+def create_signature_completion_email_template(initiator_name, document_name, signer_name, completion_time, signature_type, total_signers=None, completed_signers=None, attachment_attached=True):
     """Create signature completion notification email template - flat professional design"""
     from datetime import datetime
     
@@ -1343,6 +1349,22 @@ def create_signature_completion_email_template(initiator_name, document_name, si
             <div class="progress-details">
                 <strong>Status:</strong> {'Fully Completed' if completed_signers == total_signers else 'In Progress'}
             </div>
+        </div>
+        """
+    
+    # 附件说明：PDF 生成失败时不再谎称"已附上"（修复误导性通知）
+    if attachment_attached:
+        attachment_info = """
+        <div class="attachment-info">
+            <h4>📎 Document Attachment</h4>
+            <p>The completed and signed PDF document is attached to this email for your records.</p>
+        </div>
+        """
+    else:
+        attachment_info = """
+        <div class="attachment-info">
+            <h4>📎 Document Attachment</h4>
+            <p>The signed PDF could not be generated automatically. Please view and download it from the session status page.</p>
         </div>
         """
     
@@ -1498,10 +1520,7 @@ def create_signature_completion_email_template(initiator_name, document_name, si
                 
                 {progress_info}
                 
-                <div class="attachment-info">
-                    <h4>📎 Document Attachment</h4>
-                    <p>The completed and signed PDF document is attached to this email for your records.</p>
-                </div>
+                {attachment_info}
             </div>
             
             <div class="footer">
@@ -1561,49 +1580,57 @@ def generate_signed_pdf_for_email(session_id, signer_filter=None):
         # 创建区域ID到签名的映射
         area_signatures = {sig.area_id: sig for sig in signatures}
         
-        # 处理每个签名区域
+        # 处理每个签名区域（单条失败隔离：一条坏数据不再让整个附件生成失败）
         for area in signature_areas:
             if area.id not in area_signatures:
                 continue
+            if area.page_num >= len(doc):
+                print(f"  - 区域页码越界，跳过: page {area.page_num}")
+                continue
             
-            signature = area_signatures[area.id]
-            signature_data = json.loads(signature.signature_data)
-            
-            # 获取对应页面
-            page = doc[area.page_num]
-            pdf_x, pdf_y, pdf_width, pdf_height = convert_area_percent_to_pdf_rect(
-                page, area.x, area.y, area.width, area.height
-            )
-            
-            if signature_data['type'] in ('draw', 'free_page'):
-                if insert_image_signature_on_pdf_page(
-                    page, signature_data, pdf_x, pdf_y, pdf_width, pdf_height
-                ):
-                    print(f"  - 已插入签名图层: page {area.page_num}, type={signature_data['type']}")
+            try:
+                signature = area_signatures[area.id]
+                signature_data = json.loads(signature.signature_data)
                 
-            elif signature_data['type'] == 'date':
-                # 处理日期签名
-                date_text = signature_data['display']
-                
-                # 固定字体大小为10号
-                font_size = 10
-                
-                # 计算文本的精确居中位置
-                text_width = len(date_text) * font_size * 0.6
-                text_x = pdf_x + (pdf_width - text_width) / 2
-                text_height = font_size * 1.2
-                text_y = pdf_y + (pdf_height - text_height) / 2 + text_height * 0.8
-                
-                page.insert_text(
-                    (text_x, text_y),
-                    date_text,
-                    fontsize=font_size,
-                    color=(0.4, 0.4, 0.4),
-                    fontname="Times-Italic"
+                # 获取对应页面
+                page = doc[area.page_num]
+                pdf_x, pdf_y, pdf_width, pdf_height = convert_area_percent_to_pdf_rect(
+                    page, area.x, area.y, area.width, area.height
                 )
+                
+                if signature_data['type'] in ('draw', 'free_page'):
+                    if insert_image_signature_on_pdf_page(
+                        page, signature_data, pdf_x, pdf_y, pdf_width, pdf_height
+                    ):
+                        print(f"  - 已插入签名图层: page {area.page_num}, type={signature_data['type']}")
+                    
+                elif signature_data['type'] == 'date':
+                    # 处理日期签名
+                    date_text = signature_data['display']
+                    
+                    # 固定字体大小为10号
+                    font_size = 10
+                    
+                    # 计算文本的精确居中位置
+                    text_width = len(date_text) * font_size * 0.6
+                    text_x = pdf_x + (pdf_width - text_width) / 2
+                    text_height = font_size * 1.2
+                    text_y = pdf_y + (pdf_height - text_height) / 2 + text_height * 0.8
+                    
+                    page.insert_text(
+                        (text_x, text_y),
+                        date_text,
+                        fontsize=font_size,
+                        color=(0.4, 0.4, 0.4),
+                        fontname="Times-Italic"
+                    )
+            except Exception as e:
+                print(f"  - 处理签名失败，已跳过: {e}")
+                continue
         
         # 生成邮件附件PDF文件名
-        timestamp = int(time.time())
+        import uuid as _uuid
+        timestamp = f"{int(time.time())}_{_uuid.uuid4().hex[:8]}"  # 加随机后缀，防同秒并发覆盖
         if signer_filter:
             email_filename = f"{session_id}_email_attachment_{signer_filter}_{timestamp}.pdf"
         else:
@@ -1713,7 +1740,7 @@ def send_signature_completion_notification(session_id, signer_name, signature_ty
         else:
             pdf_attachment_path = generate_signed_pdf_for_email(session_id, signer_name)
         
-        # 创建邮件模板
+        # 创建邮件模板（附件生成失败时如实说明，不再谎称"已附上"）
         email_body = create_signature_completion_email_template(
             initiator_name=initiator.display_name or initiator.username,
             document_name=document_name,
@@ -1721,7 +1748,8 @@ def send_signature_completion_notification(session_id, signer_name, signature_ty
             completion_time=completion_time,
             signature_type=signature_type,
             total_signers=total_signers,
-            completed_signers=completed_signers
+            completed_signers=completed_signers,
+            attachment_attached=bool(pdf_attachment_path)
         )
         
         # 创建邮件主题
