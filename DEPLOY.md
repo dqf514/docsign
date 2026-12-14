@@ -46,6 +46,7 @@ location / {
 - 应用启用 `ProxyFix(x_for/x_proto/x_host/x_prefix)`，nginx 必须正确传上述头。
 - 登录限流与密码服务限流为**进程内计数**（每个 gunicorn worker 各自统计）；调大 workers 会近似等比例放宽限流阈值，如需精确全局限流应引入 Redis。
 - SSO 验签默认**强制 Assertion 签名**（Azure AD 只签断言、不签 Response 外层）；若 Azure AD 应用开启了 SAML 签名，可设 `SAML_WANT_SIGNED_RESPONSE=1` 连 Response 一起强制。租户完全无法签名时才可用 `SAML_ALLOW_UNSIGNED_SAML=1` 放行（有伪造登录风险，启动日志会打印 WARNING）。部署后请实际走一次 SSO 登录确认。
+- SAML 的 HTTP-POST 回调是跨站 POST，浏览器默认 `SameSite=Lax` 不会带 session cookie。应用在 **HTTPS 请求下自动使用 `SameSite=None; Secure`**，HTTP 下退回 `Lax`。因此 SSO 必须经 HTTPS 访问，且 nginx 必须正确传 `X-Forwarded-Proto: https`，否则 state 校验会失败。
 
 ## 冒烟测试
 
@@ -70,4 +71,4 @@ venv/bin/python tests/smoke_test.py     # 或 Windows: venv\Scripts\python tests
 
 - 启动报 `SECRET_KEY 未设置` → 检查 `.env`（注意 BOM 问题）。
 - 运行时 `no such column` → 查看启动日志中 `ensure_schema_migrations` 的输出；该函数的异常会被捕获并只打印，新列必须同时加进 `models.py` 和该函数。
-- SSO 登录报 `State verification failed` → 正常防御行为；确认未绕过 `/auth/sso/<provider>` 入口直接访问回调。
+- SSO 登录报 `State verification failed` → 通常是跨站 POST 未携带 session cookie：确认经 **HTTPS** 访问且 nginx 传了 `X-Forwarded-Proto: https`（应用据此下发 `SameSite=None; Secure`）；内网 HTTP 直连时 cookie 为 `Lax`，SSO 不可用属预期，请走正式域名。

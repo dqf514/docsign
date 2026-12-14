@@ -59,6 +59,28 @@ app.config['OUTPUT_FOLDER'] = 'output'
 app.config['SESSIONS_FOLDER'] = 'sessions'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
+# SAML 的 HTTP-POST 回调是 IdP 域发起的**跨站 POST**，浏览器默认的 SameSite=Lax
+# 不会携带 session cookie，回调里读不到 session['sso_state']，导致
+# “无效的状态参数” 而登录失败。生产经 HTTPS 网关访问时必须用
+# SameSite=None + Secure；内网 HTTP 直连下浏览器会拒绝未加 Secure 的
+# SameSite=None，故按请求协议动态选择，HTTP 下退回 Lax（内网密码登录不受影响）。
+from flask.sessions import SecureCookieSessionInterface
+
+
+class _SchemeAwareSessionInterface(SecureCookieSessionInterface):
+    """HTTPS 下允许跨站携带 session cookie（SAML POST 回调需要），HTTP 下保持 Lax。"""
+
+    def get_cookie_secure(self, app):
+        from flask import has_request_context
+        return bool(has_request_context() and request.is_secure)
+
+    def get_cookie_samesite(self, app):
+        from flask import has_request_context
+        return 'None' if (has_request_context() and request.is_secure) else 'Lax'
+
+
+app.session_interface = _SchemeAwareSessionInterface()
+
 # Register internal blueprints
 app.register_blueprint(password_bp)
 
